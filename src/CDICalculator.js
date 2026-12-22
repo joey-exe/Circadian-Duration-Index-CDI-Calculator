@@ -725,7 +725,7 @@ const CDICalculator = () => {
             period detection and enhanced activity start point detection.<br/>
             Based on the method developed by Richardson et al. (2023).<br/>
             <small className={darkMode ? 'text-gray-400' : 'text-gray-500'}>
-              Tool created by Josef Taylor | Methodology by Dr. Melissa E. Richardson PhD
+              Tool created by Joey Taylor | Methodology by Dr. Melissa E. Richardson PhD
             </small>
           </p>
         </div>
@@ -1445,7 +1445,7 @@ const CDICalculator = () => {
         }`}>
           Based on the Circadian Duration Index method by Richardson, M.E.S., et al. (2023).
           <em>Scientific Reports</em>, 13(1), 14423.<br/>
-          <small>Tool created by Josef Taylor | Methodology by Dr. Melissa E. Richardson PhD</small><br/>
+          <small>Tool created by Joey Taylor | Methodology by Dr. Melissa E. Richardson PhD</small><br/>
           <small>Technical Support: joey.taylor.exe@gmail.com | Research Questions: mrichardson@oakwood.edu</small>
         </div>
       </div>

@@ -820,7 +820,7 @@ hour: Math.round(hour), // Changed from hour.toFixed(1)
 
 If you encounter any issues or bugs:
 
-**Technical Support**: Josef Taylor - joey.taylor.exe@gmail.com
+**Technical Support**: Joey Taylor - joey.taylor.exe@gmail.com
 
 Please include:
 - Description of the issue
