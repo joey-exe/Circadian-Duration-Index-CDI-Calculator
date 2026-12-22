@@ -90,7 +90,7 @@ function createWindow() {
               title: 'About CDI Calculator',
               message: 'Circadian Duration Index (CDI) Calculator',
               detail: `Version: 3.1.1
-Author: Yeshuwa Taylor
+Author: Josef Taylor
 Scientific Methodology: Dr. Melissa E. Richardson PhD
 
 A tool for analyzing circadian behavior in mice using the Richardson et al. (2023) CDI method.

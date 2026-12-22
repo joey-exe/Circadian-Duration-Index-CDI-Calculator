@@ -185,7 +185,7 @@ This software is licensed under **GPL-3.0**
 
 ## 🙏 Acknowledgments
 
-- **Author**: Yeshuwa Taylor
+- **Author**: Josef Taylor
 - **Scientific Methodology**: Dr. Melissa E. Richardson PhD
 - **Based on**: Richardson et al. (2023) CDI method
 - **Built with**: React, Electron, Recharts, Tailwind CSS

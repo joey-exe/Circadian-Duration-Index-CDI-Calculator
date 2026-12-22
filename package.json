@@ -3,7 +3,7 @@
   "version": "3.2.1",
   "description": "Circadian Duration Index (CDI) Calculator with custom thresholds, phase shift analysis, and bottom 5% filtering for analyzing circadian behavior in mice",
   "author": {
-    "name": "Yeshuwa Taylor",
+    "name": "Josef Taylor",
     "email": "joey.taylor.exe@gmail.com"
   },
   "license": "GPL-3.0",
