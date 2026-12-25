@@ -89,7 +89,7 @@ function createWindow() {
               type: 'info',
               title: 'About CDI Calculator',
               message: 'Circadian Duration Index (CDI) Calculator',
-              detail: `Version: 3.1.1
+              detail: `Version: 3.3.0
 Author: Joey Taylor
 Scientific Methodology: Dr. Melissa E. Richardson PhD
 

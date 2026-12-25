@@ -2,7 +2,7 @@
 
 A web-based calculator for the Circadian Duration Index (CDI) method created by Richardson et al. (2023) for analyzing circadian behavior in mice. This tool allows researchers to calculate CDI scores from their own wheel-running or circadian activity data.
 
-**Version 3.2.1** - Now with dark/light mode toggle, enhanced visualizations, custom thresholds, and improved UI contrast
+**Version 3.3.0** - Offline ML & pattern analysis (client-side, zero backend), plus dark/light mode, custom thresholds, and ClockLab-compatible period detection
 
 ---
 
@@ -104,6 +104,16 @@ The Circadian Duration Index (CDI) measures **the fraction of a 24-hour day need
 - **Data Export**: JSON format for research records
 - **Responsive Design**: Works on desktop and tablet
 
+#### New in Version 3.3.0
+- **Offline ML & Pattern Analysis** (no backend, no required training data)
+  - Circadian feature vector: CDI, acrophase, R, IS, IV, bimodality, autocorrelation, noise ratio
+  - Opt-in artifact detection (circadian MAD + seeded Isolation Forest) with raw vs cleaned CDI
+  - K-means (k=3) adaptive Strong/Moderate/Weak thresholds for multi-day recordings
+  - Longitudinal daily CDI + CUSUM change-points (recovery / stability / disruption)
+  - Transparent unsupervised pattern labels, plus optional supervised JSON model loader
+  - Export features as CSV/JSON for `ml/train_classifier.py` (scikit-learn → JSON the app can load)
+  - See [ml/README.md](ml/README.md)
+
 #### New in Version 3.1.1
 - **Two-Line Threshold Labels**: CDI threshold labels now display on two lines for better readability
   - "Strong consolidation" → displays as "Strong" / "consolidation"
@@ -178,17 +188,25 @@ npm start
 
 #### Project Structure
 ```
-New CDI/
+CDI Calculator/
 ├── package.json          # Dependencies and scripts
 ├── public/
 │   └── index.html        # Main HTML file
 ├── src/
 │   ├── index.js          # React entry point
 │   ├── index.css         # Tailwind CSS imports
-│   └── CDICalculator.js  # Main component
-├── tailwind.config.js    # Tailwind configuration
-├── postcss.config.js     # PostCSS configuration
-└── README.md            # Documentation
+│   ├── CDICalculator.js  # Main component (calls domain + ML)
+│   ├── domain/           # Pure circadian math (no React)
+│   ├── ml/               # Offline feature extraction & detectors
+│   └── components/
+│       └── MLAnalysisPanel.js
+├── ml/                   # Optional Python training scaffold (Step 3)
+│   ├── train_classifier.py
+│   ├── feature_schema.json
+│   └── README.md
+├── tailwind.config.js
+├── postcss.config.js
+└── README.md
 ```
 
 #### Dependencies
@@ -586,7 +604,12 @@ hour: Math.round(hour), // Changed from hour.toFixed(1)
 
 ### Version History
 
-#### Version 3.2.1 (Current)
+#### Version 3.3.0 (Current)
+- **Offline ML & Pattern Analysis**: Client-side feature extraction, opt-in artifact cleaning, k-means adaptive thresholds, CUSUM longitudinal tracking, unsupervised pattern labels, and a supervised JSON model loader
+- **Domain-driven core**: Circadian math lives in `src/domain/` with 100% numerical parity for existing CDI, CSV, and Electron workflows
+- **Training scaffold**: `ml/train_classifier.py` trains RandomForest / GradientBoosting with stratified k-fold and exports JSON for the app
+
+#### Version 3.2.1
 - **Improved Dark Mode Contrast**: Enhanced readability and accessibility
   - All input fields now have dark backgrounds (bg-gray-700) with light text (text-gray-100) in dark mode
   - All textareas (Manual Input, CSV Data) have proper dark mode styling

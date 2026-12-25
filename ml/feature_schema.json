@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0",
+  "featureNames": [
+    "cdi",
+    "acrophaseHours",
+    "resultantLengthR",
+    "interdailyStability",
+    "intradailyVariability",
+    "bimodalityScore",
+    "peakCount",
+    "autocorrelationPeak",
+    "detectedPeriodHours",
+    "lowActivityNoiseRatio"
+  ],
+  "labelColumn": "label",
+  "classes": [
+    "Consolidated Nocturnal",
+    "Consolidated Diurnal",
+    "Bimodal",
+    "Phase-Shifted",
+    "Fragmented",
+    "Arrhythmic"
+  ],
+  "notes": "Exported by the CDI Calculator ML & Pattern Analysis panel (CSV or JSON). Empty cells are missing values (e.g. interdailyStability on single-day rows)."
+}

@@ -1,9 +1,18 @@
 import React, { useState, useCallback, useEffect } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, BarChart, Bar, Cell } from 'recharts';
-import { Upload, Download, Calculator, Info, AlertCircle, Moon, Sun } from 'lucide-react';
+import { Upload, Download, Calculator, Info, AlertCircle, Moon, Sun, Brain } from 'lucide-react';
+import {
+  calculateCDI as calculateCDIDomain,
+  detectCircadianPeriod,
+  detectDaysFromData,
+  getEffectiveHourShift as getEffectiveHourShiftDomain,
+  parseMultiDayData,
+} from './domain';
+import { loadSupervisedModel, runMlAnalysis } from './ml';
+import MLAnalysisPanel from './components/MLAnalysisPanel';
 
 const CDICalculator = () => {
-  const APP_VERSION = '3.2.1';
+  const APP_VERSION = '3.3.0';
 
   // Dark mode state - initialize from localStorage
   const [darkMode, setDarkMode] = useState(() => {
@@ -37,42 +46,12 @@ const CDICalculator = () => {
   const [hourShiftPerDay, setHourShiftPerDay] = useState(0);
   const [autoCalculateShift, setAutoCalculateShift] = useState(false);
   const [thresholdError, setThresholdError] = useState('');
-
-  const parseMultiDayData = (data, days, enablePeriodLengthening = false, shiftBinsPerDay = 1) => {
-    if (data.length % days !== 0) {
-      throw new Error(`Data length (${data.length}) must be divisible by number of days (${days})`);
-    }
-
-    const binsPerDay = data.length / days;
-
-    if (enablePeriodLengthening) {
-      // For period lengthening: shift each day by specified number of bins
-      const shiftedData = [];
-      for (let day = 0; day < days; day++) {
-        const dayStart = day * binsPerDay;
-        const dayData = data.slice(dayStart, dayStart + binsPerDay);
-        // Shift by day number * bins per day
-        const shiftAmount = (day * shiftBinsPerDay) % binsPerDay;
-        const shiftedDayData = [
-          ...dayData.slice(shiftAmount),
-          ...dayData.slice(0, shiftAmount)
-        ];
-        shiftedData.push(...shiftedDayData);
-      }
-      return shiftedData;
-    } else {
-      // Standard averaging
-      const averagedData = [];
-      for (let bin = 0; bin < binsPerDay; bin++) {
-        let sum = 0;
-        for (let day = 0; day < days; day++) {
-          sum += data[day * binsPerDay + bin];
-        }
-        averagedData.push(sum / days);
-      }
-      return averagedData;
-    }
-  };
+  const [resultsView, setResultsView] = useState('cdi');
+  const [mlAnalysis, setMlAnalysis] = useState(null);
+  const [mlSource, setMlSource] = useState(null);
+  const [enableArtifactCleaning, setEnableArtifactCleaning] = useState(false);
+  const [excludedBins, setExcludedBins] = useState(null);
+  const [supervisedModel, setSupervisedModel] = useState(null);
 
   const parseCSV = (csvText) => {
     const lines = csvText.trim().split('\n');
@@ -195,17 +174,13 @@ const CDICalculator = () => {
     }
   };
 
-  // Calculate effective hour shift based on circadian period (free-running phase shift)
-  // Mathematical principle: Δφ per day = τ - 24h (where τ is intrinsic period)
-  const getEffectiveHourShift = () => {
-    if (autoCalculateShift && enableCustomPeriod) {
-      // Free-running phase shift: each day shifts by (period - 24) hours
-      return customPeriod - 24;
-    }
-    // If phase shift is enabled but no custom period, use manual shift
-    // BUT warn user if shift is non-zero with 24h period
-    return hourShiftPerDay;
-  };
+  const getEffectiveHourShift = () =>
+    getEffectiveHourShiftDomain({
+      autoCalculateShift,
+      enableCustomPeriod,
+      customPeriod,
+      hourShiftPerDay,
+    });
 
   // Check if phase shift configuration makes sense
   const isPhaseShiftValid = () => {
@@ -222,290 +197,42 @@ const CDICalculator = () => {
     return true;
   };
 
-  // ClockLab-inspired circadian period detection using autocorrelation
-  const detectCircadianPeriod = (data, resolution) => {
-    if (!data || data.length === 0) return null;
-    
-    const binsPerHour = 60 / resolution;
-    const minPeriodHours = 20; // Minimum circadian period
-    const maxPeriodHours = 28; // Maximum circadian period
-    const minPeriodBins = minPeriodHours * binsPerHour;
-    const maxPeriodBins = maxPeriodHours * binsPerHour;
-    
-    let bestPeriod = 24; // Default to 24 hours
-    let bestCorrelation = 0;
-    
-    // Test different periods within circadian range
-    for (let periodBins = minPeriodBins; periodBins <= maxPeriodBins; periodBins += binsPerHour) {
-      let correlation = 0;
-      let validComparisons = 0;
-      
-      // Calculate autocorrelation for this period
-      for (let i = 0; i < data.length - periodBins; i++) {
-        const current = data[i];
-        const shifted = data[i + periodBins];
-        
-        if (current > 0 && shifted > 0) {
-          // Normalize and correlate
-          const normalizedCurrent = current / Math.max(...data);
-          const normalizedShifted = shifted / Math.max(...data);
-          correlation += normalizedCurrent * normalizedShifted;
-          validComparisons++;
-        }
-      }
-      
-      if (validComparisons > 0) {
-        correlation /= validComparisons;
-        
-        if (correlation > bestCorrelation) {
-          bestCorrelation = correlation;
-          bestPeriod = periodBins / binsPerHour; // Convert back to hours
-        }
-      }
-    }
-    
-    // Only return detected period if correlation is significant
-    return bestCorrelation > 0.3 ? {
-      period: bestPeriod,
-      correlation: bestCorrelation,
-      confidence: bestCorrelation > 0.6 ? 'high' : bestCorrelation > 0.4 ? 'medium' : 'low'
-    } : null;
-  };
-
-  const detectDaysFromData = (data) => {
-    if (!data || data.length === 0) return null;
-    
-    // Try different resolutions to find the best fit
-    const resolutions = [15, 30, 45, 60]; // minutes
-    let bestMatch = null;
-    let bestScore = Infinity;
-    
-    for (const testResolution of resolutions) {
-      const binsPerHour = 60 / testResolution;
-      const expectedBinsPerDay = 24 * binsPerHour;
-      
-      // Check if data length is divisible by expected bins per day
-      if (data.length % expectedBinsPerDay === 0) {
-        const detectedDays = data.length / expectedBinsPerDay;
-        if (detectedDays >= 1 && detectedDays <= 14) {
-          // Perfect match - use this resolution
-          return { days: detectedDays, resolution: testResolution };
-        }
-      }
-      
-      // Calculate how close we are to a perfect match
-      const possibleDays = Math.round(data.length / expectedBinsPerDay);
-      if (possibleDays >= 1 && possibleDays <= 14) {
-        const remainder = data.length % expectedBinsPerDay;
-        const score = Math.abs(remainder);
-        if (score < bestScore) {
-          bestScore = score;
-          bestMatch = { days: possibleDays, resolution: testResolution };
-        }
-      }
-    }
-    
-    return bestMatch;
-  };
-
-  // Enhanced algorithm to find consistent activity start point
-  const findConsistentActivityStart = (data, threshold = 0.1) => {
-    if (!data || data.length === 0) return 0;
-    
-    const totalActivity = data.reduce((sum, val) => sum + val, 0);
-    const activityThreshold = totalActivity * threshold;
-    
-    // First, try to find where low activity ends (transition from low to high)
-    // This handles cases like your 20-hour pattern where there's a gap in the middle
-    let bestTransitionPoint = 0;
-    let maxTransitionScore = 0;
-    
-    for (let i = 0; i < data.length; i++) {
-      const currentActivity = data[i];
-      const nextActivity = data[(i + 1) % data.length];
-      
-      // Look for transition from low activity to high activity
-      if (currentActivity < totalActivity * 0.05 && nextActivity > totalActivity * 0.1) {
-        const transitionScore = nextActivity - currentActivity;
-        if (transitionScore > maxTransitionScore) {
-          maxTransitionScore = transitionScore;
-          bestTransitionPoint = (i + 1) % data.length;
-        }
-      }
-    }
-    
-    // If we found a clear transition point, use it
-    if (maxTransitionScore > totalActivity * 0.05) {
-      return bestTransitionPoint;
-    }
-    
-    // Fallback to original threshold method
-    let cumulativeActivity = 0;
-    for (let i = 0; i < data.length; i++) {
-      cumulativeActivity += data[i];
-      if (cumulativeActivity >= activityThreshold) {
-        return i;
-      }
-    }
-    
-    return 0; // Fallback to start if no clear threshold found
-  };
+  const currentThresholds = () => ({
+    strong: enableCustomThresholds ? parseFloat(strongThreshold) : 0.33,
+    moderate: enableCustomThresholds ? parseFloat(moderateThreshold) : 0.66,
+  });
 
   const calculateCDI = useCallback((activityData, customPeriodHours = null) => {
-    if (!activityData || activityData.length === 0) return null;
-
-    const binsPerHour = 60 / resolution;
-    const periodHours = customPeriodHours || (enableCustomPeriod ? customPeriod : 24);
-    const expectedBins = periodHours * binsPerHour;
-    
-    // Don't pad with zeros - use the data as-is
-    // The data should already be in the correct format for the resolution
-    let normalizedData = [...activityData];
-    
-    // Only pad if we have fewer bins than expected for the resolution
-    // But don't pad if we have exactly 24 values and resolution is 30 (hourly data)
-    if (normalizedData.length < expectedBins && !(normalizedData.length === 24 && resolution === 30)) {
-      while (normalizedData.length < expectedBins) {
-        normalizedData.push(0);
-      }
-    }
-    
-    // If we have more data than expected, truncate
-    if (normalizedData.length > expectedBins) {
-      normalizedData = normalizedData.slice(0, expectedBins);
-    }
-
-    const totalActivity = normalizedData.reduce((sum, val) => sum + val, 0);
-    if (totalActivity === 0) return null;
-
-    // Sort activity values to find the bottom 5% threshold
-    const sortedActivities = [...normalizedData].sort((a, b) => a - b);
-    const bottom5PercentIndex = Math.floor(sortedActivities.length * 0.05);
-    const bottom5Threshold = sortedActivities[bottom5PercentIndex];
-
-    // Filter out bins below the bottom 5% threshold
-    const filteredData = normalizedData.map(val => val > bottom5Threshold ? val : 0);
-    const filteredTotalActivity = filteredData.reduce((sum, val) => sum + val, 0);
-
-    // Calculate 95% of filtered activity
-    const target95 = filteredTotalActivity * 0.95;
-
-    // Find consistent activity start point (where activity begins) - for reference only
-    const consistentStartBin = findConsistentActivityStart(normalizedData);
-
-    // CDI calculation: Find the minimum duration needed to reach 95% activity
-    // Test ALL possible starting points to ensure truly circular calculation
-    let minBinsTo95Percent = normalizedData.length;
-    let optimalStartBin = 0;
-
-    // Test EVERY possible starting point around the full cycle (truly circular)
-    for (let startBin = 0; startBin < filteredData.length; startBin++) {
-      let cumulativeActivity = 0;
-      let binsNeeded = 0;
-
-      // Try consecutive bins starting from this point, wrapping around
-      for (let i = 0; i < filteredData.length; i++) {
-        const binIndex = (startBin + i) % filteredData.length;
-        cumulativeActivity += filteredData[binIndex];
-        binsNeeded++;
-
-        if (cumulativeActivity >= target95) {
-          break;
-        }
-      }
-
-      // Keep track of the minimum bins needed across all starting points
-      if (binsNeeded < minBinsTo95Percent) {
-        minBinsTo95Percent = binsNeeded;
-        optimalStartBin = startBin;
-      }
-    }
-
-    // CDI is the fraction of the period needed to reach 95% activity
-    const cdi = minBinsTo95Percent / normalizedData.length;
-    
-    // Calculate the time range for the optimal starting point
-    const startTime = (optimalStartBin * resolution) / 60;
-    const endTime = ((optimalStartBin + minBinsTo95Percent) * resolution) / 60;
-    
-    // Convert to clock format (0-24 hours)
-    const startClock = startTime % 24;
-    const endClock = endTime % 24;
-    
-    // Format as clock time
-    const formatClockTime = (hours) => {
-      const hour = Math.floor(hours);
-      const minute = Math.round((hours - hour) * 60);
-      return `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`;
-    };
-
-    // For visualization, use the original data order
-    const hourlyData = [];
-    let cumSum = 0;
-
-    for (let i = 0; i < normalizedData.length; i++) {
-      const hour = (i * resolution / 60) % 24;
-      const activity = normalizedData[i];
-
-      // Check if this bin is inside the optimal CDI window
-      // The window is from optimalStartBin to (optimalStartBin + minBinsTo95Percent)
-      // Need to handle circular wrapping
-      let inCDIWindow = false;
-      if (minBinsTo95Percent >= normalizedData.length) {
-        // Edge case: window spans entire period
-        inCDIWindow = true;
-      } else {
-        const endBin = optimalStartBin + minBinsTo95Percent;
-        if (endBin <= normalizedData.length) {
-          // Window doesn't wrap
-          inCDIWindow = i >= optimalStartBin && i < endBin;
-        } else {
-          // Window wraps around
-          inCDIWindow = i >= optimalStartBin || i < (endBin % normalizedData.length);
-        }
-      }
-
-      cumSum += activity;
-
-      hourlyData.push({
-        bin: i,
-        hour: Math.round(hour),
-        activity: activity,
-        inCDIWindow: inCDIWindow,
-        cumulativePercent: (cumSum / totalActivity) * 100
-      });
-    }
-
-    // Use custom thresholds if enabled
-    const threshold1 = enableCustomThresholds ? strongThreshold : 0.33;
-    const threshold2 = enableCustomThresholds ? moderateThreshold : 0.66;
-
-    return {
-      cdi: cdi,
-      totalActivity: totalActivity,
-      binsTo95Percent: minBinsTo95Percent,
-      hoursTo95Percent: (minBinsTo95Percent * resolution) / 60,
-      onsetBin: optimalStartBin,
-      onsetHour: startClock,
-      consolidation: cdi <= threshold1 ? 'Strong' : cdi <= threshold2 ? 'Moderate' : 'Weak/Absent',
-      consolidationLevel: cdi <= threshold1 ? 0 : cdi <= threshold2 ? 1 : 2, // 0=Strong, 1=Moderate, 2=Weak
-      hourlyData: hourlyData,
-      periodHours: periodHours,
-      consistentStartBin: consistentStartBin,
-      // Time range for 95% activity
-      timeRange95Percent: {
-        startTime: startClock,
-        endTime: endClock,
-        startTimeFormatted: formatClockTime(startClock),
-        endTimeFormatted: formatClockTime(endClock),
-        duration: endClock - startClock + (endClock < startClock ? periodHours : 0) // Handle period wrap-around
-      },
-      thresholds: {
-        strong: threshold1,
-        moderate: threshold2
-      }
-    };
+    const { strong, moderate } = currentThresholds();
+    return calculateCDIDomain(activityData, {
+      resolution,
+      periodHours: customPeriodHours || (enableCustomPeriod ? customPeriod : 24),
+      strongThreshold: Number.isFinite(strong) ? strong : 0.33,
+      moderateThreshold: Number.isFinite(moderate) ? moderate : 0.66,
+    });
   }, [resolution, customPeriod, enableCustomPeriod, enableCustomThresholds, strongThreshold, moderateThreshold]);
+
+  const runAnalysisForSeries = (concatenated, processed, periodHours) => {
+    const { strong, moderate } = currentThresholds();
+    const daysUsed = multiDay ? numDays : 1;
+    const source = {
+      activity: concatenated,
+      resolution,
+      nDays: daysUsed,
+      periodHours: periodHours || (enableCustomPeriod ? customPeriod : 24),
+      strongThreshold: Number.isFinite(strong) ? strong : 0.33,
+      moderateThreshold: Number.isFinite(moderate) ? moderate : 0.66,
+    };
+    setMlSource({ ...source, processed });
+    const analysis = runMlAnalysis({
+      ...source,
+      artifactDetectionEnabled: enableArtifactCleaning,
+      excludedBins,
+      supervisedModel,
+    });
+    setMlAnalysis(analysis);
+    return analysis;
+  };
 
   const handleCalculate = () => {
     let activityData = [];
@@ -521,6 +248,8 @@ const CDICalculator = () => {
         alert('Please provide valid activity data');
         return;
       }
+
+      const concatenated = [...activityData];
 
       if (multiDay) {
         // Calculate bins per hour for shift conversion
@@ -542,9 +271,115 @@ const CDICalculator = () => {
 
       const result = calculateCDI(activityData, detectedPeriodInfo?.period);
       setResults(result);
+      runAnalysisForSeries(concatenated, activityData, detectedPeriodInfo?.period || result?.periodHours);
     } catch (error) {
       alert(`Error processing data: ${error.message}`);
     }
+  };
+
+  const refreshMlAnalysis = (overrides = {}) => {
+    if (!mlSource) return;
+    const nextEnabled = overrides.artifactDetectionEnabled ?? enableArtifactCleaning;
+    const nextExcluded = overrides.excludedBins !== undefined ? overrides.excludedBins : excludedBins;
+    const nextModel = overrides.supervisedModel !== undefined ? overrides.supervisedModel : supervisedModel;
+    const analysis = runMlAnalysis({
+      ...mlSource,
+      artifactDetectionEnabled: nextEnabled,
+      excludedBins: nextExcluded,
+      supervisedModel: nextModel,
+    });
+    setMlAnalysis(analysis);
+  };
+
+  const handleToggleArtifactDetection = (enabled) => {
+    setEnableArtifactCleaning(enabled);
+    if (enabled && excludedBins == null && mlAnalysis?.artifacts?.flags) {
+      const initial = new Set();
+      mlAnalysis.artifacts.flags.forEach((flag, i) => {
+        if (flag) initial.add(i);
+      });
+      setExcludedBins(initial);
+      refreshMlAnalysis({ artifactDetectionEnabled: true, excludedBins: initial });
+      return;
+    }
+    refreshMlAnalysis({ artifactDetectionEnabled: enabled });
+  };
+
+  const handleToggleBin = (bin) => {
+    const next = new Set(excludedBins || []);
+    if (next.has(bin)) next.delete(bin);
+    else next.add(bin);
+    setExcludedBins(next);
+    refreshMlAnalysis({ excludedBins: next, artifactDetectionEnabled: true });
+  };
+
+  const handleExcludeAllFlagged = () => {
+    if (!mlAnalysis?.artifacts?.flags) return;
+    const next = new Set();
+    mlAnalysis.artifacts.flags.forEach((flag, i) => {
+      if (flag) next.add(i);
+    });
+    setExcludedBins(next);
+    refreshMlAnalysis({ excludedBins: next, artifactDetectionEnabled: true });
+  };
+
+  const handleClearExclusions = () => {
+    const next = new Set();
+    setExcludedBins(next);
+    refreshMlAnalysis({ excludedBins: next, artifactDetectionEnabled: true });
+  };
+
+  const handleApplySuggestedThresholds = (strong, moderate) => {
+    setStrongThreshold(strong);
+    setModerateThreshold(moderate);
+    setEnableCustomThresholds(true);
+    if (mlSource?.processed) {
+      const result = calculateCDIDomain(mlSource.processed, {
+        resolution: mlSource.resolution,
+        periodHours: mlSource.periodHours,
+        strongThreshold: strong,
+        moderateThreshold: moderate,
+      });
+      setResults(result);
+      const analysis = runMlAnalysis({
+        ...mlSource,
+        strongThreshold: strong,
+        moderateThreshold: moderate,
+        artifactDetectionEnabled: enableArtifactCleaning,
+        excludedBins,
+        supervisedModel,
+      });
+      setMlAnalysis(analysis);
+      setMlSource((prev) => prev ? { ...prev, strongThreshold: strong, moderateThreshold: moderate } : prev);
+    }
+  };
+
+  const handleExportFeatures = (format) => {
+    if (!mlAnalysis?.exportPayload) return;
+    const payload = mlAnalysis.exportPayload;
+    const content = format === 'csv' ? payload.csv : JSON.stringify(payload, null, 2);
+    const blob = new Blob([content], { type: format === 'csv' ? 'text/csv' : 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = format === 'csv' ? 'cdi_features.csv' : 'cdi_features.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleLoadSupervisedModel = (json) => {
+    try {
+      const model = loadSupervisedModel(json);
+      setSupervisedModel(model);
+      refreshMlAnalysis({ supervisedModel: model });
+    } catch (error) {
+      alert(`Supervised model could not be loaded: ${error.message}`);
+    }
+  };
+
+  const handleClearSupervisedModel = () => {
+    setSupervisedModel(null);
+    refreshMlAnalysis({ supervisedModel: null });
   };
 
   const handleFileUpload = (event) => {
@@ -1202,6 +1037,7 @@ const CDICalculator = () => {
                   <li>• ClockLab-compatible period detection</li>
                   <li>• Consistent activity start point detection</li>
                   <li>• Multi-day analysis with period averaging</li>
+                  <li>• Offline ML: artifacts, clustering, longitudinal tracking</li>
                 </ul>
               </div>
             </div>
@@ -1209,8 +1045,75 @@ const CDICalculator = () => {
 
           {/* Results Panel */}
           <div className="lg:col-span-2">
-            {results ? (
-              <div className="space-y-6">
+            <div
+              role="tablist"
+              aria-label="Results views"
+              className={`flex gap-1 mb-4 p-1 rounded-lg ${darkMode ? 'bg-gray-800' : 'bg-white shadow'}`}
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={resultsView === 'cdi'}
+                id="tab-cdi"
+                aria-controls="panel-cdi"
+                onClick={() => setResultsView('cdi')}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowRight') setResultsView('ml');
+                }}
+                className={`flex-1 px-4 py-2 rounded-md text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-400 ${
+                  resultsView === 'cdi'
+                    ? 'bg-indigo-600 text-white'
+                    : darkMode
+                      ? 'text-gray-300 hover:bg-gray-700'
+                      : 'text-gray-600 hover:bg-gray-100'
+                }`}
+              >
+                CDI Results
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={resultsView === 'ml'}
+                id="tab-ml"
+                aria-controls="panel-ml"
+                onClick={() => setResultsView('ml')}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowLeft') setResultsView('cdi');
+                }}
+                className={`flex-1 px-4 py-2 rounded-md text-sm font-medium inline-flex items-center justify-center gap-2 focus:outline-none focus:ring-2 focus:ring-cyan-400 ${
+                  resultsView === 'ml'
+                    ? 'bg-cyan-700 text-white'
+                    : darkMode
+                      ? 'text-gray-300 hover:bg-gray-700'
+                      : 'text-gray-600 hover:bg-gray-100'
+                }`}
+              >
+                <Brain className="w-4 h-4" aria-hidden="true" />
+                ML &amp; Pattern Analysis
+              </button>
+            </div>
+
+            {resultsView === 'ml' ? (
+              <div id="panel-ml" role="tabpanel" aria-labelledby="tab-ml">
+                <MLAnalysisPanel
+                  darkMode={darkMode}
+                  analysis={mlAnalysis}
+                  artifactDetectionEnabled={enableArtifactCleaning}
+                  onToggleArtifactDetection={handleToggleArtifactDetection}
+                  excludedBinSet={excludedBins}
+                  onToggleBin={handleToggleBin}
+                  onExcludeAllFlagged={handleExcludeAllFlagged}
+                  onClearExclusions={handleClearExclusions}
+                  onApplySuggestedThresholds={handleApplySuggestedThresholds}
+                  onExportFeatures={handleExportFeatures}
+                  onLoadSupervisedModel={handleLoadSupervisedModel}
+                  onClearSupervisedModel={handleClearSupervisedModel}
+                  supervisedModel={supervisedModel}
+                  resolution={resolution}
+                />
+              </div>
+            ) : results ? (
+              <div id="panel-cdi" role="tabpanel" aria-labelledby="tab-cdi" className="space-y-6">
                 {/* Results Summary */}
                 <div className="bg-white rounded-lg shadow-lg p-6">
                   <div className="flex justify-between items-start mb-4">
