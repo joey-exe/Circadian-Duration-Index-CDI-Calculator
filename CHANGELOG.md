@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Pressable `(i)` explanations next to **Enable phase shift per day** and **Auto non-24h circadian period** (click to toggle; Escape / outside click / opening the other panel closes it; the checkbox is not toggled).
 - Cursor-hover data tooltips on the **24-Hour Activity Distribution** and **Cumulative Activity (95% Threshold)** charts.
+- Charts redraw immediately when switching Daylight Technical / Command Dark (SVG paints from theme CSS variables).
 
 ### Changed
 - Product version **4.0.0 → 4.0.1**. Circadian math is unchanged.

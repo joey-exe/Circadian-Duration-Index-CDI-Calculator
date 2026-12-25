@@ -14,6 +14,21 @@ function cssVar(name) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
 
+function useThemeToken() {
+  const [token, setToken] = useState(
+    () => (typeof document === 'undefined' ? 'daylight' : document.documentElement.getAttribute('data-theme') || 'daylight'),
+  );
+  useEffect(() => {
+    const root = document.documentElement;
+    const sync = () => setToken(root.getAttribute('data-theme') || 'daylight');
+    const obs = new MutationObserver(sync);
+    obs.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+    sync();
+    return () => obs.disconnect();
+  }, []);
+  return token;
+}
+
 function fmtCount(v) {
   const n = Number(v);
   if (!Number.isFinite(n)) return '—';
@@ -101,6 +116,7 @@ export function ActivityBars({ hourly, onsetLabel }) {
   const wrapRef = useRef(null);
   const svgRef = useRef(null);
   const [hover, setHover] = useState(null);
+  const theme = useThemeToken();
   const data = hourly || EMPTY_HOURLY;
   const hoverIdx = hover?.index ?? -1;
 
@@ -108,6 +124,7 @@ export function ActivityBars({ hourly, onsetLabel }) {
     const svg = svgRef.current;
     if (!svg) return;
     svg.replaceChildren();
+    svg.setAttribute('data-theme', theme);
     const W = 1000;
     const H = 330;
     const L = 64;
@@ -176,7 +193,7 @@ export function ActivityBars({ hourly, onsetLabel }) {
       x: 16, y: T + ph / 2, 'text-anchor': 'middle', 'font-size': 12.5, fill: cssVar('--ink'), class: 'sans',
       transform: `rotate(-90 16 ${T + ph / 2})`,
     }, 'Activity (counts)'));
-  }, [data, onsetLabel, hoverIdx]);
+  }, [data, onsetLabel, hoverIdx, theme]);
 
   const onMove = (event) => {
     const svg = svgRef.current;
@@ -233,6 +250,7 @@ export function CumulativeChart({ hourly }) {
   const wrapRef = useRef(null);
   const svgRef = useRef(null);
   const [hover, setHover] = useState(null);
+  const theme = useThemeToken();
   const data = hourly || EMPTY_HOURLY;
   const hoverIdx = hover?.index ?? -1;
 
@@ -240,6 +258,7 @@ export function CumulativeChart({ hourly }) {
     const svg = svgRef.current;
     if (!svg) return;
     svg.replaceChildren();
+    svg.setAttribute('data-theme', theme);
     const W = 1000;
     const H = 310;
     const L = 64;
@@ -301,7 +320,7 @@ export function CumulativeChart({ hourly }) {
       x: 16, y: T + ph / 2, 'text-anchor': 'middle', 'font-size': 12.5, fill: cssVar('--ink'), class: 'sans',
       transform: `rotate(-90 16 ${T + ph / 2})`,
     }, 'Cumulative %'));
-  }, [data, hoverIdx]);
+  }, [data, hoverIdx, theme]);
 
   const onMove = (event) => {
     const svg = svgRef.current;
@@ -350,10 +369,12 @@ export function CumulativeChart({ hourly }) {
 
 export function LongitudinalChart({ daily, strong, moderate }) {
   const ref = useRef(null);
+  const theme = useThemeToken();
   useEffect(() => {
     const svg = ref.current;
     if (!svg) return;
     svg.replaceChildren();
+    svg.setAttribute('data-theme', theme);
     const pts = (daily || []).map((d) => d.cdi).filter((v) => v != null);
     const n = Math.max(pts.length, 2);
     const W = 520;
@@ -401,7 +422,7 @@ export function LongitudinalChart({ daily, strong, moderate }) {
       x: 14, y: T + ph / 2, 'text-anchor': 'middle', 'font-size': 12, fill: cssVar('--ink'), class: 'sans',
       transform: `rotate(-90 14 ${T + ph / 2})`,
     }, 'Daily CDI'));
-  }, [daily, strong, moderate]);
+  }, [daily, strong, moderate, theme]);
   return (
     <svg ref={ref} viewBox="0 0 520 230" role="img" aria-label="Daily CDI trend" style={{ display: 'block', width: '100%', height: 'auto', marginTop: 4 }} />
   );

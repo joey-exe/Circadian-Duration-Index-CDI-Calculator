@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { ActivityBars, CumulativeChart } from './charts.jsx';
 import './styles/mycelium.css';
@@ -79,5 +79,17 @@ describe('chart hover tooltips', () => {
     const tip = screen.getByRole('tooltip');
     expect(tip.style.transform).toMatch(/-100%/);
     expect(Number.parseFloat(tip.style.left)).toBeLessThanOrEqual(975);
+  });
+
+  it('redraws when the document theme changes', async () => {
+    document.documentElement.setAttribute('data-theme', 'daylight');
+    const { container } = render(<ActivityBars hourly={hourly} onsetLabel="21:00" />);
+    const svg = container.querySelector('svg');
+    expect(svg.getAttribute('data-theme')).toBe('daylight');
+
+    document.documentElement.setAttribute('data-theme', 'command-dark');
+    await waitFor(() => {
+      expect(svg.getAttribute('data-theme')).toBe('command-dark');
+    });
   });
 });
