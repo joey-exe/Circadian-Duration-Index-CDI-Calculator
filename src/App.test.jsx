@@ -81,5 +81,9 @@ describe('Mycelium UI interpretation card', () => {
     expect(screen.getAllByText(/Tool created by Joey Taylor/).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByLabelText('Daylight Technical')).toBeTruthy();
     expect(screen.getByLabelText('Command Dark')).toBeTruthy();
+    const mark = document.querySelector('.brand-mark svg');
+    expect(mark).toBeTruthy();
+    expect(mark.getAttribute('viewBox')).toBe('0 0 24 24');
+    expect(mark.getAttribute('stroke')).toBe('currentColor');
   });
 });

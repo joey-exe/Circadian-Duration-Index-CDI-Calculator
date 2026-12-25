@@ -15,7 +15,7 @@ GitHub Actions builds an NSIS installer **and** a standalone portable `cdi-calcu
 
 Run `cdi-calculator.exe` (portable) or the NSIS installer. The app is self-contained and **offline-ready**.
 
-Placeholder icons live in `src-tauri/icons/`. To swap them later, drop in a custom `icon.png` / `.ico` and run `cargo tauri icon path/to/icon.png`.
+The Windows / desktop icon is the circadian ring artwork in `src-tauri/icons/` (source `src-tauri/app-icon.png`). To regenerate: `npx tauri icon src-tauri/app-icon.png -o src-tauri/icons`.
 
 ---
 

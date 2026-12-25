@@ -1,9 +1,23 @@
-export function IconClock({ size = 22 }) {
+/** Monochrome 24×24 circadian wave mark (currentColor) for the command-deck header. */
+export function IconCircadian({ size = 24 }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
-      <circle cx="12" cy="12" r="8.5" />
-      <path d="M12 7.2V12l3.2 2" />
-      <path d="M12 1.8v1.6M12 20.6v1.6M1.8 12h1.6M20.6 12h1.6" />
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M 3.4 9.9 A 8.8 8.8 0 0 1 20.6 9.9" />
+      <path d="M 20.6 14.1 A 8.8 8.8 0 0 1 3.4 14.1" />
+      <circle cx="8.2" cy="6.8" r="1.4" />
+      <path d="M 8.2 4.1 V 4.4 M 8.2 9.2 V 9.5 M 5.5 6.8 H 5.8 M 10.6 6.8 H 10.9 M 6.3 4.9 L 6.5 5.1 M 9.9 8.5 L 10.1 8.7 M 10.1 4.9 L 9.9 5.1 M 6.5 8.5 L 6.3 8.7" />
+      <path d="M 15.4 15.7 A 1.8 1.8 0 1 0 17.6 18.3 A 1.7 1.7 0 0 1 15.4 15.7 Z" />
+      <path d="M 4.3 12 C 5.7 10.9, 6.8 10.1, 8.2 10.1 C 9.6 10.1, 10.7 10.9, 12 12 C 13.3 13.1, 14.4 13.9, 15.8 13.9 C 17.2 13.9, 18.3 13.1, 19.7 12" />
     </svg>
   );
 }
