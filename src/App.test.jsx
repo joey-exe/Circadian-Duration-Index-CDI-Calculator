@@ -56,6 +56,8 @@ describe('Mycelium UI interpretation card', () => {
       'utf8',
     );
     expect(css).toMatch(/\.scale-row\s*\{[^}]*grid-template-columns:\s*92px 56px 62px minmax\(0,\s*1fr\)/s);
+    expect(css).toMatch(/--bar-out:\s*#cbd5e1/);
+    expect(css).toMatch(/--bar-in:\s*#0284c7/);
 
     render(<App />);
     const card = await screen.findByTestId('cdi-interpretation');

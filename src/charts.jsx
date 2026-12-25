@@ -47,8 +47,8 @@ export function ActivityBars({ hourly, onsetLabel }) {
         y: top,
         width: bw,
         height: Math.max(0, T + ph - top),
-        fill: d.inCDIWindow ? cssVar('--accent') : cssVar('--bar-out'),
-        stroke: d.inCDIWindow ? cssVar('--accent') : cssVar('--bar-out-stroke'),
+        fill: d.inCDIWindow ? 'var(--bar-in)' : 'var(--bar-out)',
+        stroke: d.inCDIWindow ? 'var(--bar-in-stroke)' : 'var(--bar-out-stroke)',
         'stroke-width': 1,
       }));
       if (n <= 24 || i % Math.ceil(n / 24) === 0) {

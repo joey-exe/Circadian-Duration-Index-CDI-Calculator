@@ -490,7 +490,7 @@ export default function App() {
                     <ActivityBars hourly={cdi?.hourlyData} onsetLabel={cdi?.timeRange95Percent?.startTimeFormatted} />
                   </div>
                   <div className="legend">
-                    <span><i style={{ background: 'var(--accent)' }} />Inside 95% window</span>
+                    <span><i style={{ background: 'var(--bar-in)' }} />Inside 95% window</span>
                     <span><i style={{ background: 'var(--bar-out)', borderColor: 'var(--bar-out-stroke)' }} />Outside 95% window</span>
                   </div>
                 </section>

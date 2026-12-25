@@ -20,6 +20,8 @@ html[data-theme='daylight'] {
   --on-accent: #ffffff;
   --accent-well: #e0f2fe;
   --grid: #e2e8f0;
+  --bar-in: #0284c7;
+  --bar-in-stroke: #0275b2;
   --bar-out: #cbd5e1;
   --bar-out-stroke: #94a3b8;
   --command-bg: #0f172a;
@@ -47,8 +49,10 @@ html[data-theme='command-dark'] {
   --on-accent: #090b0e;
   --accent-well: #0e2636;
   --grid: #1e242d;
-  --bar-out: #2a313c;
-  --bar-out-stroke: #3b4553;
+  --bar-in: #38bdf8;
+  --bar-in-stroke: #7dd3fc;
+  --bar-out: #334155;
+  --bar-out-stroke: #475569;
   --command-bg: #0b1324;
   --command-ink: #f8fafc;
   --command-muted: #94a3b8;
