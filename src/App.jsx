@@ -2,9 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityBars, CumulativeChart, LongitudinalChart } from './charts.jsx';
 import { analyzeActivity, APP_VERSION, engineMode } from './engine/index.js';
 import {
-  IconBars, IconCalc, IconCircadian, IconDb, IconDots, IconDownload, IconInfo, IconLayers,
+  IconBars, IconCalc, IconDb, IconDots, IconDownload, IconInfo, IconLayers,
   IconMoon, IconNet, IconPrint, IconSun, IconTrend, IconUpload, IconWarn, IconWave,
 } from './icons.jsx';
+import cdiMark from './assets/cdi-mark.png';
 import { SAMPLE_CSV } from './sample.js';
 
 const FEATURE_ROWS = [
@@ -262,7 +263,9 @@ export default function App() {
       <a className="skip" href="#main">Skip to content</a>
       <header className="command-bar">
         <div className="brand">
-          <div className="brand-mark" aria-hidden="true"><IconCircadian /></div>
+          <div className="brand-mark" aria-hidden="true">
+            <img src={cdiMark} alt="" width="36" height="36" />
+          </div>
           <div className="brand-text">
             <span className="brand-kicker">Mycelium Research Lab · Chronobiology</span>
             <span className="brand-title">Circadian Duration Index (CDI) Calculator</span>

@@ -15,7 +15,7 @@ First public **Rust + Tauri v2** desktop release. Download the Windows NSIS inst
 
 ### Changed
 - Product version **3.3.0 → 4.0.0**. Circadian math remains numerically compatible with the v3.3.0 engine (Appendix A `16/48 = 0.333`).
-- Official circadian ring/wave app icon (rounded-square Windows `.ico` + header `currentColor` SVG mark).
+- Official full-color circadian ring/wave app icon (rounded-square Windows `.ico` and command-deck header tile).
 
 ---
 

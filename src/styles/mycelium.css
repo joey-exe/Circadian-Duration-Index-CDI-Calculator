@@ -100,12 +100,18 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
 }
 .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .brand-mark {
-  width: 36px; height: 36px; flex: none;
+  width: 40px; height: 40px; flex: none;
+  padding: 2px;
   display: grid; place-items: center;
-  border: 1px solid color-mix(in srgb, var(--command-ink) 28%, transparent);
-  color: var(--command-line);
+  border: 0;
+  background: transparent;
 }
-.brand-mark svg { width: 24px; height: 24px; display: block; }
+.brand-mark img {
+  width: 36px; height: 36px;
+  display: block;
+  background: #f8fafc;
+  border-radius: 8px;
+}
 .brand-text { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
 .brand-kicker {
   font-family: 'IBM Plex Mono', monospace;
