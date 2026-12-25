@@ -72,6 +72,42 @@ function sessionStamp() {
   return `S-${iso}`;
 }
 
+function SettingInfoButton({ id, label, openId, onToggle }) {
+  const open = openId === id;
+  return (
+    <button
+      type="button"
+      className="setting-info-btn"
+      data-setting-info=""
+      aria-label={`About ${label}`}
+      aria-expanded={open}
+      aria-controls={`setting-help-${id}`}
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onToggle(id);
+      }}
+    >
+      <IconInfo />
+    </button>
+  );
+}
+
+function SettingInfoPanel({ id, label, openId, children }) {
+  if (openId !== id) return null;
+  return (
+    <div
+      id={`setting-help-${id}`}
+      className="setting-help"
+      data-setting-info=""
+      role="region"
+      aria-label={`${label} explanation`}
+    >
+      {children}
+    </div>
+  );
+}
+
 export default function App() {
   const [theme, setTheme] = useState(() => localStorage.getItem('cdi-theme') || 'daylight');
   const [tab, setTab] = useState('results');
@@ -96,6 +132,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [appliedNote, setAppliedNote] = useState('');
   const [phaseShiftAutoNote, setPhaseShiftAutoNote] = useState(false);
+  const [settingHelp, setSettingHelp] = useState(null);
   const fileRef = useRef(null);
   const modelRef = useRef(null);
   const phaseShiftLockedRef = useRef(false);
@@ -104,6 +141,29 @@ export default function App() {
     document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem('cdi-theme', theme);
   }, [theme]);
+
+  useEffect(() => {
+    if (!settingHelp) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setSettingHelp(null);
+    };
+    const onPointer = (e) => {
+      if (e.target instanceof Element && e.target.closest('[data-setting-info]')) return;
+      setSettingHelp(null);
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onPointer);
+    document.addEventListener('mousedown', onPointer);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onPointer);
+      document.removeEventListener('mousedown', onPointer);
+    };
+  }, [settingHelp]);
+
+  const toggleSettingHelp = (id) => {
+    setSettingHelp((cur) => (cur === id ? null : id));
+  };
 
   const weakDisplay = useMemo(() => fmtThr(moderate + 0.01), [moderate]);
   const modLow = useMemo(() => fmtThr(strong + 0.01), [strong]);
@@ -370,20 +430,44 @@ export default function App() {
             </div>
             <div style={{ marginTop: 12 }}>
               <div className="opt">
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    checked={phaseShift}
-                    onChange={(e) => {
-                      const on = e.target.checked;
-                      phaseShiftLockedRef.current = true;
-                      setPhaseShift(on);
-                      setPhaseShiftAutoNote(false);
-                      runAnalyze({ phaseShift: on }).catch(() => {});
-                    }}
+                <div className="opt-head">
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={phaseShift}
+                      onChange={(e) => {
+                        const on = e.target.checked;
+                        phaseShiftLockedRef.current = true;
+                        setPhaseShift(on);
+                        setPhaseShiftAutoNote(false);
+                        runAnalyze({ phaseShift: on }).catch(() => {});
+                      }}
+                    />
+                    <span>Enable phase shift per day</span>
+                  </label>
+                  <SettingInfoButton
+                    id="phase-shift"
+                    label="Enable phase shift per day"
+                    openId={settingHelp}
+                    onToggle={toggleSettingHelp}
                   />
-                  <span>Enable phase shift per day</span>
-                </label>
+                </div>
+                <SettingInfoPanel id="phase-shift" label="Enable phase shift per day" openId={settingHelp}>
+                  <p>
+                    Free-running animals in constant conditions (for example DD, constant darkness) often have a
+                    circadian period slightly shorter or longer than 24 hours. Their active phase therefore drifts
+                    earlier or later each day.
+                  </p>
+                  <p>
+                    Enabling this setting rotates each day's activity by that daily drift (Δφ = τ − 24 h) before
+                    averaging the 24-hour distribution, so the consolidated activity window stays aligned instead of
+                    smearing across hours.
+                  </p>
+                  <p>
+                    It auto-enables when high-confidence non-24h period detection kicks in, and you can always turn it
+                    on or off by hand.
+                  </p>
+                </SettingInfoPanel>
                 <p className="hint">Aligns data for free-running circadian rhythms (non-24h periods)</p>
                 {phaseShiftAutoNote && (
                   <p className="hint auto-note">Auto-enabled for high-confidence non-24h period</p>
@@ -398,26 +482,46 @@ export default function App() {
                 )}
               </div>
               <div className="opt">
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    checked={autoNon24}
-                    onChange={(e) => {
-                      const on = e.target.checked;
-                      setAutoNon24(on);
-                      if (!on) {
-                        setPeriodOverride(false);
-                        setPeriodHours(24);
-                      }
-                      runAnalyze({
-                        autoNon24: on,
-                        customPeriod: on && periodOverride,
-                        periodHours: on ? periodHours : 24,
-                      }).catch(() => {});
-                    }}
+                <div className="opt-head">
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={autoNon24}
+                      onChange={(e) => {
+                        const on = e.target.checked;
+                        setAutoNon24(on);
+                        if (!on) {
+                          setPeriodOverride(false);
+                          setPeriodHours(24);
+                        }
+                        runAnalyze({
+                          autoNon24: on,
+                          customPeriod: on && periodOverride,
+                          periodHours: on ? periodHours : 24,
+                        }).catch(() => {});
+                      }}
+                    />
+                    <span>Auto non-24h circadian period</span>
+                  </label>
+                  <SettingInfoButton
+                    id="auto-non24"
+                    label="Auto non-24h circadian period"
+                    openId={settingHelp}
+                    onToggle={toggleSettingHelp}
                   />
-                  <span>Auto non-24h circadian period</span>
-                </label>
+                </div>
+                <SettingInfoPanel id="auto-non24" label="Auto non-24h circadian period" openId={settingHelp}>
+                  <p>
+                    When ON, the calculator runs ClockLab-style period detection across the recording and automatically
+                    applies the detected circadian period (τ) when confidence is high: r ≥ 0.70 and at least 3 days of
+                    data. Otherwise it falls back to 24.0 h.
+                  </p>
+                  <p>
+                    When OFF, the calculation is locked to 24.0 h. Turn this on for free-running or non-24h recordings;
+                    turn it off when you want a strict 24-hour clock. With it ON, a manual 20–28 h override is still
+                    available if you need to set τ yourself.
+                  </p>
+                </SettingInfoPanel>
                 <p className="hint">On: ClockLab τ if r ≥ 0.70 and ≥ 3 days, else 24.0h. Off locks 24.0h.</p>
               </div>
             </div>

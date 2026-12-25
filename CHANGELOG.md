@@ -5,6 +5,18 @@ All notable changes to the Circadian Duration Index (CDI) Calculator will be doc
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.1] - 2026-12-25
+
+### Added
+- Pressable `(i)` explanations next to **Enable phase shift per day** and **Auto non-24h circadian period** (click to toggle; Escape / outside click / opening the other panel closes it; the checkbox is not toggled).
+- Cursor-hover data tooltips on the **24-Hour Activity Distribution** and **Cumulative Activity (95% Threshold)** charts.
+
+### Changed
+- Product version **4.0.0 → 4.0.1**. Circadian math is unchanged.
+- README leads with How to Use (web app + Windows `.exe`); developer build notes are collapsed.
+
+---
+
 ## [4.0.0] - 2026-12-25
 
 First public **Rust + Tauri v2** desktop release. Download the Windows NSIS installer and portable `cdi-calculator.exe` from GitHub Releases.

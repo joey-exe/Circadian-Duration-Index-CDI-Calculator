@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 const NS = 'http://www.w3.org/2000/svg';
+const EMPTY_HOURLY = [];
 
 function el(name, attrs, text) {
   const n = document.createElementNS(NS, name);
@@ -13,13 +14,100 @@ function cssVar(name) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
 
+function fmtCount(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return '—';
+  return Number.isInteger(n) ? String(n) : n.toFixed(1);
+}
+
+function fmtPct(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return '—';
+  return `${n.toFixed(1)}%`;
+}
+
+function hourLabel(hour) {
+  return `${String(Number(hour) || 0).padStart(2, '0')}:00`;
+}
+
+function onsetIndex(data, onsetLabel) {
+  if (onsetLabel) {
+    const hour = Number.parseInt(String(onsetLabel).split(':')[0], 10);
+    if (Number.isFinite(hour)) {
+      const match = data.findIndex((d) => Number(d.hour) === hour);
+      if (match >= 0) return match;
+    }
+  }
+  return data.findIndex((d) => d.inCDIWindow);
+}
+
+function svgLocalPoint(svg, event) {
+  const ctm = typeof svg.getScreenCTM === 'function' ? svg.getScreenCTM() : null;
+  if (ctm && typeof svg.createSVGPoint === 'function') {
+    const pt = svg.createSVGPoint();
+    pt.x = event.clientX;
+    pt.y = event.clientY;
+    const loc = pt.matrixTransform(ctm.inverse());
+    return { x: loc.x, y: loc.y };
+  }
+  const rect = svg.getBoundingClientRect();
+  const vb = svg.viewBox?.baseVal;
+  const vw = vb && vb.width ? vb.width : Number(svg.getAttribute('viewBox')?.split(/\s+/)[2]) || 1000;
+  const vh = vb && vb.height ? vb.height : Number(svg.getAttribute('viewBox')?.split(/\s+/)[3]) || 330;
+  return {
+    x: ((event.clientX - rect.left) / (rect.width || 1)) * vw,
+    y: ((event.clientY - rect.top) / (rect.height || 1)) * vh,
+  };
+}
+
+function tooltipStyle(pos) {
+  if (!pos) return undefined;
+  const tx = pos.flipX ? '-100%' : '0';
+  const ty = pos.flipY ? '8px' : 'calc(-100% - 8px)';
+  return {
+    left: pos.x,
+    top: pos.y,
+    transform: `translate(${tx}, ${ty})`,
+  };
+}
+
+function placeTooltip(wrap, clientX, clientY) {
+  const r = wrap.getBoundingClientRect();
+  const x = clientX - r.left;
+  const y = clientY - r.top;
+  return {
+    x: Math.min(Math.max(x, 10), Math.max(10, r.width - 10)),
+    y: Math.min(Math.max(y, 10), Math.max(10, r.height - 10)),
+    flipX: x > r.width * 0.58,
+    flipY: y < 96,
+  };
+}
+
+function ChartTooltip({ id, pos, children }) {
+  if (!pos) return null;
+  return (
+    <div
+      id={id}
+      className="chart-tooltip"
+      role="tooltip"
+      style={tooltipStyle(pos)}
+    >
+      {children}
+    </div>
+  );
+}
+
 export function ActivityBars({ hourly, onsetLabel }) {
-  const ref = useRef(null);
+  const wrapRef = useRef(null);
+  const svgRef = useRef(null);
+  const [hover, setHover] = useState(null);
+  const data = hourly || EMPTY_HOURLY;
+  const hoverIdx = hover?.index ?? -1;
+
   useEffect(() => {
-    const svg = ref.current;
+    const svg = svgRef.current;
     if (!svg) return;
     svg.replaceChildren();
-    const data = hourly || [];
     const W = 1000;
     const H = 330;
     const L = 64;
@@ -39,17 +127,30 @@ export function ActivityBars({ hourly, onsetLabel }) {
     const n = Math.max(data.length, 1);
     const slot = pw / n;
     const bw = slot * 0.66;
+    const onsetBin = onsetIndex(data, onsetLabel);
+    if (hoverIdx >= 0 && hoverIdx < data.length) {
+      svg.appendChild(el('rect', {
+        x: L + hoverIdx * slot,
+        y: T,
+        width: slot,
+        height: ph,
+        fill: 'var(--accent)',
+        opacity: 0.1,
+        'pointer-events': 'none',
+      }));
+    }
     data.forEach((d, i) => {
       const x = L + i * slot + (slot - bw) / 2;
       const top = y(d.activity);
+      const active = i === hoverIdx;
       svg.appendChild(el('rect', {
         x,
         y: top,
         width: bw,
         height: Math.max(0, T + ph - top),
         fill: d.inCDIWindow ? 'var(--bar-in)' : 'var(--bar-out)',
-        stroke: d.inCDIWindow ? 'var(--bar-in-stroke)' : 'var(--bar-out-stroke)',
-        'stroke-width': 1,
+        stroke: active ? 'var(--accent)' : (d.inCDIWindow ? 'var(--bar-in-stroke)' : 'var(--bar-out-stroke)'),
+        'stroke-width': active ? 2 : 1,
       }));
       if (n <= 24 || i % Math.ceil(n / 24) === 0) {
         svg.appendChild(el('text', {
@@ -61,7 +162,6 @@ export function ActivityBars({ hourly, onsetLabel }) {
         }, String(d.hour).padStart(2, '0')));
       }
     });
-    const onsetBin = data.findIndex((d) => d.inCDIWindow);
     if (onsetBin >= 0 && onsetLabel) {
       const ox = L + onsetBin * slot;
       svg.appendChild(el('line', {
@@ -76,17 +176,70 @@ export function ActivityBars({ hourly, onsetLabel }) {
       x: 16, y: T + ph / 2, 'text-anchor': 'middle', 'font-size': 12.5, fill: cssVar('--ink'), class: 'sans',
       transform: `rotate(-90 16 ${T + ph / 2})`,
     }, 'Activity (counts)'));
-  }, [hourly, onsetLabel]);
-  return <svg ref={ref} viewBox="0 0 1000 330" role="img" aria-label="Hourly activity profile" />;
+  }, [data, onsetLabel, hoverIdx]);
+
+  const onMove = (event) => {
+    const svg = svgRef.current;
+    const wrap = wrapRef.current;
+    if (!svg || !wrap || !data.length) return;
+    const loc = svgLocalPoint(svg, event);
+    const W = 1000;
+    const L = 64;
+    const R = 20;
+    const pw = W - L - R;
+    if (loc.x < L || loc.x > W) {
+      setHover(null);
+      return;
+    }
+    const x = Math.min(Math.max(loc.x, L), W - R - 0.01);
+    const index = Math.max(0, Math.min(data.length - 1, Math.floor(((x - L) / pw) * data.length)));
+    setHover({ index, ...placeTooltip(wrap, event.clientX, event.clientY) });
+  };
+
+  const row = hoverIdx >= 0 ? data[hoverIdx] : null;
+  const total = data.reduce((sum, d) => sum + (Number(d.activity) || 0), 0);
+  const share = row && total > 0 ? (Number(row.activity) / total) * 100 : 0;
+  const onsetBin = onsetIndex(data, onsetLabel);
+  const isOnset = row && hoverIdx === onsetBin;
+
+  return (
+    <div
+      className="chart-plot"
+      ref={wrapRef}
+      onMouseMove={onMove}
+      onMouseLeave={() => setHover(null)}
+    >
+      <svg ref={svgRef} viewBox="0 0 1000 330" role="img" aria-label="Hourly activity profile" />
+      <ChartTooltip id="activity-bar-tooltip" pos={row ? hover : null}>
+        {row && (
+          <>
+            <div className="chart-tip-time">{hourLabel(row.hour)}</div>
+            <div className="chart-tip-row"><span>Activity (avg)</span><span className="mono">{fmtCount(row.activity)}</span></div>
+            <div className="chart-tip-row"><span>% of daily total</span><span className="mono">{fmtPct(share)}</span></div>
+            <div className={`chart-tip-tag ${row.inCDIWindow ? 'in' : 'out'}`}>
+              {row.inCDIWindow ? 'Inside 95% window' : 'Outside 95% window'}
+            </div>
+            {isOnset && onsetLabel && (
+              <div className="chart-tip-note">Onset hour ({onsetLabel})</div>
+            )}
+          </>
+        )}
+      </ChartTooltip>
+    </div>
+  );
 }
 
 export function CumulativeChart({ hourly }) {
-  const ref = useRef(null);
+  const wrapRef = useRef(null);
+  const svgRef = useRef(null);
+  const [hover, setHover] = useState(null);
+  const data = hourly || EMPTY_HOURLY;
+  const hoverIdx = hover?.index ?? -1;
+
   useEffect(() => {
-    const svg = ref.current;
+    const svg = svgRef.current;
     if (!svg) return;
     svg.replaceChildren();
-    const data = hourly || [];
     const W = 1000;
     const H = 310;
     const L = 64;
@@ -116,9 +269,21 @@ export function CumulativeChart({ hourly }) {
       });
       svg.appendChild(el('path', { d: `${d} L${x(last)} ${y(0)} Z`, fill: cssVar('--accent'), opacity: 0.1 }));
       svg.appendChild(el('path', { d, fill: 'none', stroke: cssVar('--accent'), 'stroke-width': 2.2, 'stroke-linejoin': 'round' }));
+      if (hoverIdx >= 0 && hoverIdx < data.length) {
+        svg.appendChild(el('line', {
+          x1: x(hoverIdx), x2: x(hoverIdx), y1: T, y2: T + ph,
+          stroke: 'var(--accent)', 'stroke-width': 1.2, 'stroke-dasharray': '3 3', opacity: 0.85, 'pointer-events': 'none',
+        }));
+      }
       data.forEach((p, i) => {
+        const active = i === hoverIdx;
         svg.appendChild(el('circle', {
-          cx: x(i), cy: y(p.cumulativePercent), r: 3, fill: cssVar('--panel'), stroke: cssVar('--accent'), 'stroke-width': 1.8,
+          cx: x(i),
+          cy: y(p.cumulativePercent),
+          r: active ? 5.5 : 3,
+          fill: active ? 'var(--accent)' : cssVar('--panel'),
+          stroke: cssVar('--accent'),
+          'stroke-width': active ? 2.2 : 1.8,
         }));
       });
     }
@@ -136,8 +301,51 @@ export function CumulativeChart({ hourly }) {
       x: 16, y: T + ph / 2, 'text-anchor': 'middle', 'font-size': 12.5, fill: cssVar('--ink'), class: 'sans',
       transform: `rotate(-90 16 ${T + ph / 2})`,
     }, 'Cumulative %'));
-  }, [hourly]);
-  return <svg ref={ref} viewBox="0 0 1000 310" role="img" aria-label="Cumulative activity curve" />;
+  }, [data, hoverIdx]);
+
+  const onMove = (event) => {
+    const svg = svgRef.current;
+    const wrap = wrapRef.current;
+    if (!svg || !wrap || !data.length) return;
+    const loc = svgLocalPoint(svg, event);
+    const W = 1000;
+    const L = 64;
+    const R = 20;
+    const pw = W - L - R;
+    if (loc.x < L || loc.x > W) {
+      setHover(null);
+      return;
+    }
+    const last = Math.max(data.length - 1, 1);
+    const x = Math.min(Math.max(loc.x, L), W - R - 0.01);
+    const index = Math.max(0, Math.min(data.length - 1, Math.round(((x - L) / pw) * last)));
+    setHover({ index, ...placeTooltip(wrap, event.clientX, event.clientY) });
+  };
+
+  const row = hoverIdx >= 0 ? data[hoverIdx] : null;
+  const reached = row && Number(row.cumulativePercent) >= 95;
+
+  return (
+    <div
+      className="chart-plot"
+      ref={wrapRef}
+      onMouseMove={onMove}
+      onMouseLeave={() => setHover(null)}
+    >
+      <svg ref={svgRef} viewBox="0 0 1000 310" role="img" aria-label="Cumulative activity curve" />
+      <ChartTooltip id="cumulative-tooltip" pos={row ? hover : null}>
+        {row && (
+          <>
+            <div className="chart-tip-time">{hourLabel(row.hour)}</div>
+            <div className="chart-tip-row"><span>Cumulative</span><span className="mono">{fmtPct(row.cumulativePercent)}</span></div>
+            <div className={`chart-tip-tag ${reached ? 'in' : 'out'}`}>
+              {reached ? 'Reached 95% threshold' : 'Below 95% threshold'}
+            </div>
+          </>
+        )}
+      </ChartTooltip>
+    </div>
+  );
 }
 
 export function LongitudinalChart({ daily, strong, moderate }) {

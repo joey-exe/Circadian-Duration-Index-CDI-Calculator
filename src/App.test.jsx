@@ -8,7 +8,7 @@ import { analyzeActivity } from './engine/index.js';
 import './styles/mycelium.css';
 
 const defaultResponse = {
-  version: '4.0.0',
+  version: '4.0.1',
   parsed: { activity: [1, 2, 3], detection: { days: 3, resolution: 60 } },
   processed: [1, 2, 3],
   resolution: 60,
@@ -50,7 +50,7 @@ const defaultResponse = {
 };
 
 vi.mock('./engine/index.js', () => ({
-  APP_VERSION: '4.0.0',
+  APP_VERSION: '4.0.1',
   engineMode: () => 'wasm',
   analyzeActivity: vi.fn(),
 }));
@@ -112,6 +112,7 @@ describe('Mycelium UI interpretation card', () => {
     expect(screen.getAllByText(/Tool created by Joey Taylor/).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByLabelText('Daylight Technical')).toBeTruthy();
     expect(screen.getByLabelText('Command Dark')).toBeTruthy();
+    expect(screen.getAllByText(/v4\.0\.1/).length).toBeGreaterThanOrEqual(1);
     const mark = document.querySelector('.brand-mark img');
     expect(mark).toBeTruthy();
     expect(mark.getAttribute('width')).toBe('40');
@@ -136,6 +137,73 @@ describe('Mycelium UI interpretation card', () => {
     expect(autoToggle.checked).toBe(false);
     expect(screen.getByText(/Auto off · Using 24.0h/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Manual override' })).toBeNull();
+  });
+
+  it('opens a pressable info panel for each setting without toggling the checkbox', async () => {
+    const css = readFileSync(
+      resolve(dirname(fileURLToPath(import.meta.url)), 'styles/mycelium.css'),
+      'utf8',
+    );
+    expect(css).toMatch(/\.setting-info-btn[\s\S]*?color:\s*var\(--accent\)/);
+    expect(css).toMatch(/\.setting-help[\s\S]*?background:\s*var\(--accent-well\)/);
+    expect(css).toMatch(/\.setting-help[\s\S]*?border-left:\s*3px solid var\(--accent\)/);
+
+    render(<App />);
+    const phaseBox = await screen.findByLabelText('Enable phase shift per day');
+    const autoBox = screen.getByLabelText('Auto non-24h circadian period');
+    const phaseInfo = screen.getByRole('button', { name: 'About Enable phase shift per day' });
+    const autoInfo = screen.getByRole('button', { name: 'About Auto non-24h circadian period' });
+
+    expect(phaseBox.closest('label').contains(phaseInfo)).toBe(false);
+    expect(autoBox.closest('label').contains(autoInfo)).toBe(false);
+    expect(phaseBox.checked).toBe(false);
+    expect(autoBox.checked).toBe(true);
+
+    await act(async () => {
+      fireEvent.click(phaseInfo);
+    });
+    expect(phaseBox.checked).toBe(false);
+    expect(screen.getByRole('region', { name: 'Enable phase shift per day explanation' }).textContent).toMatch(
+      /free-running animals/i,
+    );
+    expect(screen.getByRole('region', { name: 'Enable phase shift per day explanation' }).textContent).toMatch(
+      /auto-enables when high-confidence/i,
+    );
+    expect(screen.queryByRole('region', { name: 'Auto non-24h circadian period explanation' })).toBeNull();
+
+    await act(async () => {
+      fireEvent.click(autoInfo);
+    });
+    expect(autoBox.checked).toBe(true);
+    expect(screen.queryByRole('region', { name: 'Enable phase shift per day explanation' })).toBeNull();
+    expect(screen.getByRole('region', { name: 'Auto non-24h circadian period explanation' }).textContent).toMatch(
+      /r ≥ 0\.70/,
+    );
+    expect(screen.getByRole('region', { name: 'Auto non-24h circadian period explanation' }).textContent).toMatch(
+      /locked to 24\.0 h/,
+    );
+
+    await act(async () => {
+      fireEvent.click(autoInfo);
+    });
+    expect(screen.queryByRole('region', { name: 'Auto non-24h circadian period explanation' })).toBeNull();
+
+    await act(async () => {
+      fireEvent.click(phaseInfo);
+    });
+    expect(screen.getByRole('region', { name: 'Enable phase shift per day explanation' })).toBeTruthy();
+    await act(async () => {
+      fireEvent.keyDown(document, { key: 'Escape' });
+    });
+    expect(screen.queryByRole('region', { name: 'Enable phase shift per day explanation' })).toBeNull();
+
+    await act(async () => {
+      fireEvent.click(autoInfo);
+    });
+    await act(async () => {
+      fireEvent.mouseDown(document.body);
+    });
+    expect(screen.queryByRole('region', { name: 'Auto non-24h circadian period explanation' })).toBeNull();
   });
 
   it('auto-enables phase shift for a high-confidence non-24h period', async () => {

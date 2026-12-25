@@ -81,4 +81,4 @@ export function engineMode() {
   return isTauri() ? 'tauri' : 'wasm';
 }
 
-export const APP_VERSION = '4.0.0';
+export const APP_VERSION = '4.0.1';
