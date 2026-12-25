@@ -5,17 +5,20 @@ All notable changes to the Circadian Duration Index (CDI) Calculator will be doc
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [3.3.0] - 2025-12-25
+## [3.3.0] - 2026-12-25
 
 ### Added
-- **Domain layer (`src/domain/`)** — pure circadian math extracted from the calculator (bottom 5% filtering, circular CDI, non-24h normalization, free-running phase shift, multi-day averaging/alignment, ClockLab-compatible autocorrelation). Existing CDI workflows keep numerical parity.
-- **Offline ML modules (`src/ml/`)** — client-side feature extraction, MAD + Isolation Forest artifact detection, seeded k-means adaptive thresholds, longitudinal CUSUM tracking, and transparent unsupervised pattern characterization, plus a JSON loader for supervised tree ensembles / logistic regression.
-- **ML & Pattern Analysis panel** — accessible results tab with feature table, opt-in artifact cleaning (raw vs cleaned CDI), pattern rationale, Apply suggested thresholds, longitudinal CDI chart, and CSV/JSON feature export.
+- **Rust domain crate (`crates/cdi-core/`)** — Domain-Driven Design port of the v3.3.0 circadian engine (bottom 5% filtering, circular CDI, non-24h normalization, free-running phase shift, multi-day averaging/alignment, ClockLab-compatible autocorrelation) plus the offline ML modules, with numerical parity including paper Appendix A (`16/48 = 0.333`).
+- **Tauri v2 desktop host (`src-tauri/`)** — typed IPC (`analyze_activity`, `detect_artifacts`, `suggest_thresholds`, `evaluate_supervised_model`, `export_report`) and Windows NSIS + portable `.exe` packaging (`com.mycelium.cdi-calculator`).
+- **Mycelium UI** — Daylight Technical / Command Dark, IBM Plex, 4-column CDI Interpretation card, GovCon environment strip.
+- **WASM browser fallback** — the same `cdi-core` engine via `crates/cdi-wasm`.
+- **Windows EXE workflow** — `.github/workflows/build-windows-exe.yml` (`windows-latest`, `main` / `v*` / `workflow_dispatch`).
+- **ML & Pattern Analysis panel** — feature table, opt-in artifact cleaning (raw vs cleaned CDI), pattern rationale, Apply suggested thresholds, longitudinal CDI chart, and CSV/JSON feature export.
 - **Step 3 training scaffold (`ml/train_classifier.py`)** — scikit-learn RandomForest / GradientBoosting with stratified k-fold, macro-F1, confusion matrix, and a pure-JSON export the app can load with zero Python at runtime.
 
 ### Changed
-- Calculator UI version badge and Electron About dialog report v3.3.0.
-- Core CDI, CSV formats, and Electron/React 18 offline build remain backward compatible; ML is additive and artifact cleaning is opt-in (off by default).
+- Replaced the Electron/React 18 JS engine with a Tauri v2 host + `cdi-core` Rust crate. CSV formats and classic CDI remain backward compatible; ML is additive and artifact cleaning is opt-in (off by default).
+- Electron packaging docs archived under `docs/archive/`.
 
 ---
 

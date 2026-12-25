@@ -1,0 +1,22 @@
+[package]
+name = "cdi-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Domain-driven Circadian Duration Index (CDI) engine and offline ML modules"
+readme = "README.md"
+
+[lib]
+name = "cdi_core"
+path = "src/lib.rs"
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+approx = "0.5"

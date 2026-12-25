@@ -1,122 +1,39 @@
 {
   "name": "cdi-calculator",
   "version": "3.3.0",
-  "description": "Circadian Duration Index (CDI) Calculator with custom thresholds, phase shift analysis, bottom 5% filtering, and offline ML pattern analysis for circadian behavior",
+  "private": true,
+  "description": "Circadian Duration Index (CDI) Calculator — Tauri v2 desktop app with a pure Rust engine",
   "author": {
     "name": "Joey Taylor",
     "email": "joey.taylor.exe@gmail.com"
   },
   "license": "GPL-3.0",
-  "contributors": [
-    "Dr. Melissa E. Richardson PhD - Scientific Methodology"
-  ],
-  "keywords": [
-    "circadian",
-    "CDI",
-    "phase-shift",
-    "chronobiology",
-    "activity-analysis",
-    "mice",
-    "wheel-running",
-    "free-running-period",
-    "richardson-method"
-  ],
-  "main": "electron.js",
-  "homepage": "./",
+  "type": "module",
   "scripts": {
-    "start": "react-scripts start",
-    "build": "react-scripts build",
-    "test": "react-scripts test",
-    "eject": "react-scripts eject",
-    "electron:dev": "concurrently \"cross-env BROWSER=none npm start\" \"wait-on http://localhost:3000 && electron .\"",
-    "electron:build": "npm run build && electron-builder",
-    "electron:build:win": "npm run build && electron-builder --win",
-    "electron:build:mac": "npm run build && electron-builder --mac",
-    "electron:build:linux": "npm run build && electron-builder --linux"
+    "dev": "vite",
+    "prebuild": "node scripts/build-wasm.mjs",
+    "build": "vite build",
+    "preview": "vite preview --port 4173 --strictPort",
+    "pretest": "node scripts/build-wasm.mjs",
+    "test": "vitest run",
+    "tauri": "tauri",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build"
   },
   "dependencies": {
-    "lucide-react": "^0.263.1",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
-    "react-scripts": "5.0.1",
-    "recharts": "^2.8.0"
+    "@fontsource/ibm-plex-mono": "^5.2.5",
+    "@fontsource/ibm-plex-sans": "^5.2.5",
+    "@tauri-apps/api": "^2.1.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
   },
   "devDependencies": {
-    "@types/react": "^18.2.15",
-    "@types/react-dom": "^18.2.7",
-    "autoprefixer": "^10.4.14",
-    "concurrently": "^9.2.1",
-    "cross-env": "^10.1.0",
-    "electron": "^39.1.2",
-    "electron-builder": "^26.0.12",
-    "electron-is-dev": "^3.0.1",
-    "postcss": "^8.4.27",
-    "tailwindcss": "^3.3.3",
-    "wait-on": "^9.0.3"
-  },
-  "browserslist": {
-    "production": [
-      ">0.2%",
-      "not dead",
-      "not op_mini all"
-    ],
-    "development": [
-      "last 1 chrome version",
-      "last 1 firefox version",
-      "last 1 safari version"
-    ]
-  },
-  "build": {
-    "appId": "com.cdi.calculator",
-    "productName": "CDI Calculator",
-    "files": [
-      "build/**/*",
-      "electron.js",
-      "package.json",
-      "node_modules/**/*"
-    ],
-    "asar": true,
-    "asarUnpack": [
-      "**/*.node"
-    ],
-    "directories": {
-      "buildResources": "public",
-      "output": "dist"
-    },
-    "win": {
-      "target": [
-        {
-          "target": "nsis",
-          "arch": [
-            "x64"
-          ]
-        },
-        {
-          "target": "portable",
-          "arch": [
-            "x64"
-          ]
-        }
-      ],
-      "signAndEditExecutable": false
-    },
-    "mac": {
-      "target": "dmg",
-      "category": "public.app-category.healthcare-fitness"
-    },
-    "linux": {
-      "target": [
-        "AppImage",
-        "deb"
-      ],
-      "category": "Science"
-    },
-    "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "createStartMenuShortcut": true
-    },
-    "extends": null
+    "@tauri-apps/cli": "^2.1.0",
+    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/react": "^16.1.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "jsdom": "^25.0.1",
+    "vite": "^6.0.3",
+    "vitest": "^2.1.8"
   }
 }

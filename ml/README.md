@@ -1,6 +1,6 @@
 # Offline CDI Pattern Classifier (Step 3)
 
-This folder is the **lab-side training scaffold**. The CDI Calculator itself stays 100% client-side (React 18 + Electron). It never calls a backend and never requires this Python environment at runtime.
+This folder is the **lab-side training scaffold**. The CDI Calculator itself stays 100% client-side (Rust `cdi-core` in the Tauri `.exe` or WASM browser fallback). It never calls a backend and never requires this Python environment at runtime.
 
 ## Workflow
 
@@ -27,7 +27,7 @@ python ml/train_classifier.py \
   --output supervised_model.json
 ```
 
-4. In the app, load `supervised_model.json`. Inference runs in the browser via `src/ml/patternClassifier.js` (Random Forest, Gradient Boosting, or logistic-regression weights). No Python is shipped with Electron.
+4. In the app, load `supervised_model.json`. Inference runs in `crates/cdi-core` (Random Forest, Gradient Boosting, or logistic-regression weights). No Python is shipped with the Tauri `.exe`.
 
 ## Feature schema
 

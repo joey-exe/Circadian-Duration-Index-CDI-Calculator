@@ -4,9 +4,9 @@
 Reads the feature schema exported by the app (CSV or JSON), trains a
 scikit-learn RandomForest or GradientBoosting classifier with stratified
 k-fold cross-validation, reports macro-F1 and a confusion matrix, and
-exports a pure-JSON tree ensemble that ``src/ml/patternClassifier.js``
-can load in the browser / Electron app. There is no runtime Python
-dependency in the calculator itself.
+exports a pure-JSON tree ensemble that ``crates/cdi-core``
+can load in the Tauri desktop app / WASM browser fallback. There is no
+runtime Python dependency in the calculator itself.
 
 Example
 -------

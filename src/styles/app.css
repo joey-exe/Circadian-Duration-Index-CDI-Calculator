@@ -1,0 +1,30 @@
+.skip {
+  position: absolute;
+  left: -999px;
+  top: 0;
+}
+.skip:focus {
+  left: 8px;
+  top: 8px;
+  z-index: 20;
+  padding: 6px 10px;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--accent);
+}
+.toast.error { color: var(--bad-fg); }
+.toast.ok { color: var(--ok-fg); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+@media (max-width: 1100px) {
+  .layout { grid-template-columns: 1fr; }
+  .command-bar { grid-template-columns: 1fr; height: auto; padding: 12px 16px; gap: 10px; }
+  .nav-tabs { justify-content: flex-start; }
+  .tools { justify-content: flex-start; }
+  .kpis { grid-template-columns: 1fr 1fr; }
+  .ml-grid { grid-template-columns: 1fr; }
+}
