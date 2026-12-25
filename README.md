@@ -4,6 +4,8 @@ Offline research workbench for the Circadian Duration Index method of Richardson
 
 **Tool created by Joey Taylor | Methodology by Dr. Melissa E. Richardson PhD**
 
+**Live web app (WASM):** https://joey-exe.github.io/Circadian-Duration-Index-CDI-Calculator/
+
 ---
 
 ## Download the Windows `.exe`

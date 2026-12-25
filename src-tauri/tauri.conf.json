@@ -48,7 +48,7 @@
       "icons/Square310x310Logo.png",
       "icons/StoreLogo.png"
     ],
-    "category": "Science",
+    "category": "Medical",
     "shortDescription": "Circadian Duration Index calculator",
     "longDescription": "Offline Circadian Duration Index (CDI) calculator with a local Rust engine. Tool created by Joey Taylor. Methodology by Dr. Melissa E. Richardson PhD.",
     "publisher": "Mycelium Research Lab",

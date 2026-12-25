@@ -5,6 +5,8 @@ const host = process.env.TAURI_DEV_HOST;
 
 export default defineConfig({
   plugins: [react()],
+  // Relative by default (Tauri + local preview). GitHub Pages sets VITE_BASE_PATH to the repo subpath.
+  base: process.env.VITE_BASE_PATH || './',
   clearScreen: false,
   server: {
     port: 1420,

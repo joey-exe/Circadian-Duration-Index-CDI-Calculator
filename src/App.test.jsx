@@ -55,6 +55,24 @@ vi.mock('./engine/index.js', () => ({
   analyzeActivity: vi.fn(),
 }));
 
+describe('packaging and pages base', () => {
+  const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+  it('uses a Tauri v2 AppCategory enum variant, not Science', () => {
+    const conf = readFileSync(resolve(root, 'src-tauri/tauri.conf.json'), 'utf8');
+    expect(conf).toMatch(/"category":\s*"Medical"/);
+    expect(conf).not.toMatch(/"category":\s*"Science"/);
+  });
+
+  it('resolves Vite asset URLs from VITE_BASE_PATH or ./', () => {
+    const vite = readFileSync(resolve(root, 'vite.config.js'), 'utf8');
+    expect(vite).toMatch(/base:\s*process\.env\.VITE_BASE_PATH \|\| '\.\/'/);
+    const html = readFileSync(resolve(root, 'index.html'), 'utf8');
+    expect(html).toMatch(/%BASE_URL%favicon\.ico/);
+    expect(html).toMatch(/%BASE_URL%icon\.png/);
+  });
+});
+
 describe('Mycelium UI interpretation card', () => {
   beforeEach(() => {
     analyzeActivity.mockReset();
