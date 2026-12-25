@@ -7,10 +7,10 @@ import App from './App.jsx';
 import './styles/mycelium.css';
 
 vi.mock('./engine/index.js', () => ({
-  APP_VERSION: '3.3.0',
+  APP_VERSION: '4.0.0',
   engineMode: () => 'wasm',
   analyzeActivity: vi.fn(async () => ({
-    version: '3.3.0',
+    version: '4.0.0',
     parsed: { activity: [1, 2, 3], detection: { days: 3, resolution: 60 } },
     processed: [1, 2, 3],
     resolution: 60,

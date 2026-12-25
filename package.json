@@ -1,6 +1,6 @@
 {
   "name": "cdi-calculator",
-  "version": "3.3.0",
+  "version": "4.0.0",
   "private": true,
   "description": "Circadian Duration Index (CDI) Calculator — Tauri v2 desktop app with a pure Rust engine",
   "author": {

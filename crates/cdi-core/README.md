@@ -6,4 +6,4 @@ Pure Rust domain crate for the Circadian Duration Index (Richardson et al., 2023
 - `ml/` — offline feature extraction, artifact detection, clustering, CUSUM, pattern labels, supervised JSON models
 - `application/` — analysis façade consumed by the Tauri desktop app and the WASM/browser fallback
 
-Numerical behavior matches CDI Calculator v3.3.0.
+Numerical behavior matches the v3.3.0 calculator engine (now shipped as CDI Calculator v4.0.0).

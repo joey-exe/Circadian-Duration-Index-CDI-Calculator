@@ -1,6 +1,6 @@
 # Circadian Duration Index (CDI) Calculator
 
-Offline research workbench for the Circadian Duration Index method of Richardson et al. (2023). **v3.3.0** ships as a **Rust-powered Tauri v2 desktop app** (downloadable Windows `.exe`) with a Mycelium UI frontend. The circadian math and ML modules live in a pure Rust crate — no Python runtime, no network calls.
+Offline research workbench for the Circadian Duration Index method of Richardson et al. (2023). **v4.0.0** ships as a **Rust-powered Tauri v2 desktop app** (downloadable Windows `.exe`) with a Mycelium UI frontend. The circadian math and ML modules live in a pure Rust crate — no Python runtime, no network calls.
 
 **Tool created by Joey Taylor | Methodology by Dr. Melissa E. Richardson PhD**
 

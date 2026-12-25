@@ -5,6 +5,19 @@ All notable changes to the Circadian Duration Index (CDI) Calculator will be doc
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.0] - 2026-12-25
+
+First public **Rust + Tauri v2** desktop release. Download the Windows NSIS installer and portable `cdi-calculator.exe` from GitHub Releases.
+
+### Added
+- Native desktop host (`src-tauri/`) with typed IPC and Windows NSIS + portable `.exe` packaging (`com.mycelium.cdi-calculator`).
+- Mycelium UI (Daylight Technical / Command Dark), WASM browser fallback, and GitHub Actions Windows EXE workflow that publishes a live GitHub Release on `v*` tags.
+
+### Changed
+- Product version **3.3.0 → 4.0.0**. Circadian math remains numerically compatible with the v3.3.0 engine (Appendix A `16/48 = 0.333`).
+
+---
+
 ## [3.3.0] - 2026-12-25
 
 ### Added
