@@ -40,7 +40,7 @@ npm run tauri:dev      # or: cargo tauri dev
 npm run tauri:build    # or: cargo tauri build
 ```
 
-Windows bundles: NSIS installer under `src-tauri/target/release/bundle/nsis/` and `src-tauri/target/release/cdi-calculator.exe`.
+Windows bundles (Cargo workspace root `target/`): NSIS installer under `target/release/bundle/nsis/` and portable `target/release/cdi-calculator.exe`.
 
 A Linux checkout can `cargo check -p cdi-core -p cdi-cli --target x86_64-pc-windows-gnu` when that rustup target is installed. Producing a real `.exe` still needs a Windows linker (MSVC on `windows-latest`, or MinGW/`cargo-xwin`). This repo’s GitHub Actions workflow is the supported Windows binary path.
 
