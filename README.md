@@ -29,6 +29,14 @@ Both are self-contained and offline-ready.
 
 ---
 
+## Research Paper & Supplemental Data
+
+Supplemental methodology and reference material for this calculator:
+
+- [Circadian Duration Index (CDI): A Computational Framework for Quantifying Circadian Rhythm Consolidation in Behavioral Data](docs/Circadian-Duration-Index-CDI-Paper.pdf) (Nov 12, 2025)
+
+---
+
 Cite Richardson, M.E.S., et al. (2023). *Scientific Reports* 13:14423. https://doi.org/10.1038/s41598-023-41029-0
 
 Technical support: joey.taylor.exe@gmail.com · Research support: mrichardson@oakwood.edu
