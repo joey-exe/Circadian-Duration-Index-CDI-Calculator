@@ -1,55 +1,66 @@
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App.jsx';
+import { analyzeActivity } from './engine/index.js';
 import './styles/mycelium.css';
+
+const defaultResponse = {
+  version: '4.0.0',
+  parsed: { activity: [1, 2, 3], detection: { days: 3, resolution: 60 } },
+  processed: [1, 2, 3],
+  resolution: 60,
+  nDays: 3,
+  periodHours: 24,
+  periodMode: 'default',
+  phaseShiftApplied: false,
+  phaseShiftAuto: false,
+  detectedPeriod: { period: 22, correlation: 0.496, confidence: 'medium' },
+  thresholds: { strong: 0.33, moderate: 0.66 },
+  cdi: {
+    cdi: 0.708,
+    consolidation: 'Weak/Absent',
+    binsTo95Percent: 17,
+    hoursTo95Percent: 17,
+    totalActivity: 769.7,
+    hourlyData: Array.from({ length: 24 }, (_, h) => ({
+      bin: h,
+      hour: h,
+      activity: h === 21 ? 78 : 20,
+      inCDIWindow: h >= 21 || h < 14,
+      cumulativePercent: ((h + 1) / 24) * 100,
+    })),
+    timeRange95Percent: {
+      startTimeFormatted: '21:00',
+      endTimeFormatted: '14:00',
+      duration: 17,
+    },
+    filter: { applied: true, threshold: 2, filteredTotal: 766.7, target95: 728 },
+  },
+  ml: {
+    features: { features: { cdi: 0.708, acrophaseHours: 3.5, resultantLengthR: 0.3 }, schemaVersion: '1.0' },
+    artifacts: { bins: [], flaggedCount: 0, flags: [] },
+    longitudinal: { ok: false, notice: 'need 3 days' },
+    clustering: { ok: false, notice: 'Need at least 3 days' },
+    pattern: { primary: { label: 'Arrhythmic', confidence: 0.6, source: 'unsupervised-rules', rationale: ['test'], disclaimer: 'unsupervised' } },
+    exportPayload: { csv: 'cdi\n0.708' },
+  },
+};
 
 vi.mock('./engine/index.js', () => ({
   APP_VERSION: '4.0.0',
   engineMode: () => 'wasm',
-  analyzeActivity: vi.fn(async () => ({
-    version: '4.0.0',
-    parsed: { activity: [1, 2, 3], detection: { days: 3, resolution: 60 } },
-    processed: [1, 2, 3],
-    resolution: 60,
-    nDays: 3,
-    periodHours: 24,
-    detectedPeriod: { period: 24, correlation: 0.5, confidence: 'medium' },
-    thresholds: { strong: 0.33, moderate: 0.66 },
-    cdi: {
-      cdi: 0.708,
-      consolidation: 'Weak/Absent',
-      binsTo95Percent: 17,
-      hoursTo95Percent: 17,
-      totalActivity: 769.7,
-      hourlyData: Array.from({ length: 24 }, (_, h) => ({
-        bin: h,
-        hour: h,
-        activity: h === 21 ? 78 : 20,
-        inCDIWindow: h >= 21 || h < 14,
-        cumulativePercent: ((h + 1) / 24) * 100,
-      })),
-      timeRange95Percent: {
-        startTimeFormatted: '21:00',
-        endTimeFormatted: '14:00',
-        duration: 17,
-      },
-      filter: { applied: true, threshold: 2, filteredTotal: 766.7, target95: 728 },
-    },
-    ml: {
-      features: { features: { cdi: 0.708, acrophaseHours: 3.5, resultantLengthR: 0.3 }, schemaVersion: '1.0' },
-      artifacts: { bins: [], flaggedCount: 0, flags: [] },
-      longitudinal: { ok: false, notice: 'need 3 days' },
-      clustering: { ok: false, notice: 'Need at least 3 days' },
-      pattern: { primary: { label: 'Arrhythmic', confidence: 0.6, source: 'unsupervised-rules', rationale: ['test'], disclaimer: 'unsupervised' } },
-      exportPayload: { csv: 'cdi\n0.708' },
-    },
-  })),
+  analyzeActivity: vi.fn(),
 }));
 
 describe('Mycelium UI interpretation card', () => {
+  beforeEach(() => {
+    analyzeActivity.mockReset();
+    analyzeActivity.mockResolvedValue(defaultResponse);
+  });
+
   it('renders the locked 4-column CDI Interpretation grid', async () => {
     const css = readFileSync(
       resolve(dirname(fileURLToPath(import.meta.url)), 'styles/mycelium.css'),
@@ -85,7 +96,42 @@ describe('Mycelium UI interpretation card', () => {
     expect(screen.getByLabelText('Command Dark')).toBeTruthy();
     const mark = document.querySelector('.brand-mark img');
     expect(mark).toBeTruthy();
-    expect(mark.getAttribute('width')).toBe('36');
-    expect(mark.getAttribute('height')).toBe('36');
+    expect(mark.getAttribute('width')).toBe('40');
+    expect(mark.getAttribute('height')).toBe('40');
+  });
+
+  it('keeps auto non-24h period on by default and shows Detected Period status', async () => {
+    render(<App />);
+    expect(await screen.findByText(/Detected Period/)).toBeTruthy();
+    const autoToggle = screen.getByLabelText('Auto non-24h circadian period');
+    expect(autoToggle).toBeTruthy();
+    expect(autoToggle.checked).toBe(true);
+    expect(screen.queryByText(/Custom circadian period/)).toBeNull();
+    expect(screen.getByText(/Detected 22.0h \(medium, r=0.496\) · Using 24.0h default/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Manual override' })).toBeTruthy();
+    expect(screen.getByLabelText('Enable phase shift per day').checked).toBe(false);
+    expect(screen.queryByText(/Auto-enabled for high-confidence non-24h period/)).toBeNull();
+
+    await act(async () => {
+      fireEvent.click(autoToggle);
+    });
+    expect(autoToggle.checked).toBe(false);
+    expect(screen.getByText(/Auto off · Using 24.0h/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Manual override' })).toBeNull();
+  });
+
+  it('auto-enables phase shift for a high-confidence non-24h period', async () => {
+    analyzeActivity.mockResolvedValue({
+      ...defaultResponse,
+      periodHours: 25,
+      periodMode: 'auto-applied',
+      phaseShiftApplied: true,
+      phaseShiftAuto: true,
+      detectedPeriod: { period: 25, correlation: 0.84, confidence: 'high' },
+    });
+    render(<App />);
+    expect(await screen.findByText(/Auto-applied 25.0h \(high, r=0.840\)/)).toBeTruthy();
+    expect(screen.getByLabelText('Enable phase shift per day').checked).toBe(true);
+    expect(screen.getByText(/Auto-enabled for high-confidence non-24h period/)).toBeTruthy();
   });
 });

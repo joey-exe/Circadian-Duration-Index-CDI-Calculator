@@ -1,6 +1,8 @@
+use cdi_core::domain::DetectedPeriod;
 use cdi_core::{
     apply_bottom5_percent_filter, autocorrelation_peak, calculate_cdi, compute_phase_shift_hours, compute_shift_bins,
-    detect_circadian_period, detect_days_from_data, parse_multi_day_data, CdiOptions,
+    detect_circadian_period, detect_days_from_data, parse_multi_day_data, select_effective_period,
+    should_auto_phase_shift, CdiOptions,
 };
 
 fn paper_48_bin_series() -> Vec<f64> {
@@ -144,6 +146,49 @@ fn period_lengthening_rotates() {
     let aligned = parse_multi_day_data(&data, 2, true, 1).unwrap();
     assert_eq!(&aligned[..4], &day1);
     assert_eq!(&aligned[4..], &[20.0, 30.0, 40.0, 10.0]);
+}
+
+#[test]
+fn auto_period_requires_high_r_and_three_days() {
+    let high = DetectedPeriod {
+        period: 25.0,
+        correlation: 0.84,
+        confidence: "high".into(),
+    };
+    let medium = DetectedPeriod {
+        period: 22.0,
+        correlation: 0.496,
+        confidence: "medium".into(),
+    };
+    let (period, mode) = select_effective_period(Some(&high), 3, true, false, 24.0);
+    assert!((period - 25.0).abs() < 1e-12);
+    assert_eq!(mode, "auto-applied");
+
+    let (period, mode) = select_effective_period(Some(&medium), 3, true, false, 24.0);
+    assert!((period - 24.0).abs() < 1e-12);
+    assert_eq!(mode, "default");
+
+    let (period, mode) = select_effective_period(Some(&high), 2, true, false, 24.0);
+    assert!((period - 24.0).abs() < 1e-12);
+    assert_eq!(mode, "default");
+
+    let (period, mode) = select_effective_period(Some(&high), 3, true, true, 23.7);
+    assert!((period - 23.7).abs() < 1e-12);
+    assert_eq!(mode, "manual");
+
+    let (period, mode) = select_effective_period(Some(&high), 3, false, true, 23.7);
+    assert!((period - 24.0).abs() < 1e-12);
+    assert_eq!(mode, "locked");
+
+    assert!(should_auto_phase_shift(Some(&high), 3, true, "auto-applied"));
+    assert!(!should_auto_phase_shift(Some(&medium), 3, true, "default"));
+    assert!(!should_auto_phase_shift(Some(&high), 3, false, "locked"));
+    let tau24 = DetectedPeriod {
+        period: 24.0,
+        correlation: 0.84,
+        confidence: "high".into(),
+    };
+    assert!(!should_auto_phase_shift(Some(&tau24), 3, true, "auto-applied"));
 }
 
 #[test]

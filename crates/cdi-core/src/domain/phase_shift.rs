@@ -16,13 +16,12 @@ pub fn compute_shift_bins(hour_shift: f64, resolution_minutes: u32) -> i32 {
 #[derive(Clone, Debug, Default)]
 pub struct PhaseShiftConfig {
     pub auto_calculate_shift: bool,
-    pub enable_custom_period: bool,
     pub custom_period: f64,
     pub hour_shift_per_day: f64,
 }
 
 pub fn get_effective_hour_shift(config: &PhaseShiftConfig) -> f64 {
-    if config.auto_calculate_shift && config.enable_custom_period {
+    if config.auto_calculate_shift {
         compute_phase_shift_hours(config.custom_period, STANDARD_PERIOD_HOURS)
     } else {
         config.hour_shift_per_day

@@ -3,8 +3,9 @@
 use serde::{Deserialize, Serialize};
 
 use crate::domain::{
-    calculate_cdi, detect_circadian_period, get_effective_hour_shift, js_round, parse_multi_day_data, CdiOptions,
-    CdiResult, DomainError, PhaseShiftConfig, ThresholdCalibration, ThresholdsOut,
+    calculate_cdi, detect_circadian_period, get_effective_hour_shift, js_round, parse_multi_day_data,
+    select_effective_period, should_auto_phase_shift, CdiOptions, CdiResult, DomainError, PhaseShiftConfig,
+    ThresholdCalibration, ThresholdsOut,
 };
 use crate::ml::{
     detect_artifacts, infer_supervised, load_supervised_model, run_ml_analysis, CircadianFeatures, MlAnalysis,
@@ -38,10 +39,14 @@ pub struct AnalyzeRequest {
     pub strong_threshold: Option<f64>,
     #[serde(default)]
     pub moderate_threshold: Option<f64>,
+    /// `None` lets the engine auto-enable phase shift for high-confidence non-24h periods.
     #[serde(default)]
-    pub enable_period_lengthening: bool,
+    pub enable_period_lengthening: Option<bool>,
     #[serde(default)]
     pub auto_calculate_shift: bool,
+    /// When omitted, auto non-24h period detection is on.
+    #[serde(default)]
+    pub auto_non24_period: Option<bool>,
     #[serde(default)]
     pub enable_custom_period: bool,
     #[serde(default)]
@@ -68,6 +73,9 @@ pub struct AnalyzeResponse {
     pub n_days: u32,
     pub period_hours: f64,
     pub detected_period: Option<crate::domain::DetectedPeriod>,
+    pub period_mode: String,
+    pub phase_shift_applied: bool,
+    pub phase_shift_auto: bool,
     pub cdi: Option<CdiResult>,
     pub ml: MlAnalysis,
     pub thresholds: ThresholdsOut,
@@ -141,32 +149,41 @@ pub fn analyze_activity(request: AnalyzeRequest) -> Result<AnalyzeResponse, Doma
     let period_hours = request.period_hours.unwrap_or(24.0);
     let multi_day = n_days > 1;
 
+    // ClockLab peak on the unshifted daily profile (matches v3.3.0: 3-day sample → 22.0h, r≈0.496).
+    let unshifted = if multi_day {
+        parse_multi_day_data(&concatenated, n_days, false, 0)?
+    } else {
+        concatenated.clone()
+    };
+    let detected_period = if unshifted.is_empty() {
+        None
+    } else {
+        detect_circadian_period(&unshifted, resolution, None, None, None)
+    };
+    let auto_enabled = request.auto_non24_period.unwrap_or(true);
+    let (effective_period, period_mode) = select_effective_period(
+        detected_period.as_ref(),
+        n_days,
+        auto_enabled,
+        request.enable_custom_period,
+        period_hours,
+    );
+    let auto_phase = should_auto_phase_shift(detected_period.as_ref(), n_days, auto_enabled, period_mode);
+    let (apply_phase, phase_shift_auto) = match request.enable_period_lengthening {
+        Some(explicit) => (explicit, false),
+        None => (auto_phase, auto_phase),
+    };
+
     let mut processed = concatenated.clone();
     if multi_day {
         let bins_per_hour = 60.0 / f64::from(resolution);
         let effective_shift = get_effective_hour_shift(&PhaseShiftConfig {
             auto_calculate_shift: request.auto_calculate_shift,
-            enable_custom_period: request.enable_custom_period,
-            custom_period: period_hours,
+            custom_period: effective_period,
             hour_shift_per_day: request.hour_shift_per_day,
         });
         let shift_bins = js_round(effective_shift * bins_per_hour) as i32;
-        processed = parse_multi_day_data(&concatenated, n_days, request.enable_period_lengthening, shift_bins)?;
-    }
-
-    let mut detected_period = None;
-    let mut effective_period = if request.enable_custom_period {
-        period_hours
-    } else {
-        24.0
-    };
-    if multi_day && !processed.is_empty() {
-        detected_period = detect_circadian_period(&processed, resolution, None, None, None);
-        if let Some(ref det) = detected_period {
-            if request.enable_custom_period {
-                effective_period = det.period;
-            }
-        }
+        processed = parse_multi_day_data(&concatenated, n_days, apply_phase, shift_bins)?;
     }
 
     let cdi = calculate_cdi(
@@ -202,6 +219,9 @@ pub fn analyze_activity(request: AnalyzeRequest) -> Result<AnalyzeResponse, Doma
         n_days,
         period_hours: effective_period,
         detected_period,
+        period_mode: period_mode.to_string(),
+        phase_shift_applied: apply_phase,
+        phase_shift_auto,
         cdi,
         ml,
         thresholds: ThresholdsOut { strong, moderate },
@@ -251,6 +271,7 @@ pub struct ExportReport {
     pub n_days: u32,
     pub period_hours: f64,
     pub detected_period: Option<crate::domain::DetectedPeriod>,
+    pub period_mode: String,
     pub thresholds: ThresholdsOut,
     pub ml: serde_json::Value,
 }
@@ -264,6 +285,7 @@ pub fn export_report(response: &AnalyzeResponse) -> ExportReport {
         n_days: response.n_days,
         period_hours: response.period_hours,
         detected_period: response.detected_period.clone(),
+        period_mode: response.period_mode.clone(),
         thresholds: response.thresholds,
         ml: serde_json::to_value(&response.ml).unwrap_or(serde_json::Value::Null),
     }

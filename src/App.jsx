@@ -80,7 +80,8 @@ export default function App() {
   const [manualData, setManualData] = useState('');
   const [phaseShift, setPhaseShift] = useState(false);
   const [autoShift, setAutoShift] = useState(true);
-  const [customPeriod, setCustomPeriod] = useState(false);
+  const [autoNon24, setAutoNon24] = useState(true);
+  const [periodOverride, setPeriodOverride] = useState(false);
   const [periodHours, setPeriodHours] = useState(24);
   const [strongDraft, setStrongDraft] = useState('0.33');
   const [modDraft, setModDraft] = useState('0.66');
@@ -94,8 +95,10 @@ export default function App() {
   const [toast, setToast] = useState('Local Rust engine · offline-ready');
   const [busy, setBusy] = useState(false);
   const [appliedNote, setAppliedNote] = useState('');
+  const [phaseShiftAutoNote, setPhaseShiftAutoNote] = useState(false);
   const fileRef = useRef(null);
   const modelRef = useRef(null);
+  const phaseShiftLockedRef = useRef(false);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -137,9 +140,12 @@ export default function App() {
         loadSample: overrides.loadSample ?? false,
         strongThreshold: overrides.strong ?? strong,
         moderateThreshold: overrides.moderate ?? moderate,
-        enablePeriodLengthening: overrides.phaseShift ?? phaseShift,
+        enablePeriodLengthening: phaseShiftLockedRef.current
+          ? (overrides.phaseShift ?? phaseShift)
+          : overrides.phaseShift,
         autoCalculateShift: overrides.autoShift ?? autoShift,
-        enableCustomPeriod: overrides.customPeriod ?? customPeriod,
+        autoNon24Period: overrides.autoNon24 ?? autoNon24,
+        enableCustomPeriod: (overrides.autoNon24 ?? autoNon24) && (overrides.customPeriod ?? periodOverride),
         periodHours: overrides.periodHours ?? periodHours,
         artifactDetectionEnabled: overrides.artifactsOn ?? artifactsOn,
         excludedBins: overrides.excludedBins ?? excludedBins,
@@ -148,6 +154,10 @@ export default function App() {
       };
       const result = await analyzeActivity(request);
       setResponse(result);
+      if (!phaseShiftLockedRef.current) {
+        setPhaseShift(Boolean(result.phaseShiftApplied));
+        setPhaseShiftAutoNote(Boolean(result.phaseShiftAuto));
+      }
       const cdi = result.cdi?.cdi;
       const cons = consolidationShort(result.cdi?.consolidation);
       setToast(`CDI ${fmtNum(cdi)} (${cons}) · ${engineMode() === 'tauri' ? 'local Rust engine' : 'WASM engine'}`);
@@ -158,7 +168,7 @@ export default function App() {
     } finally {
       setBusy(false);
     }
-  }, [csvData, manualData, inputKind, strong, moderate, phaseShift, autoShift, customPeriod, periodHours, artifactsOn, excludedBins, supervisedModel]);
+  }, [csvData, manualData, inputKind, strong, moderate, phaseShift, autoShift, autoNon24, periodOverride, periodHours, artifactsOn, excludedBins, supervisedModel]);
 
   useEffect(() => {
     runAnalyze({ loadSample: false, csvText: SAMPLE_CSV, inputKind: 'csv' }).catch(() => {});
@@ -177,6 +187,23 @@ export default function App() {
   const nDays = response?.nDays || 1;
   const resolution = response?.resolution || 60;
   const detected = response?.detectedPeriod;
+  const periodMode = response?.periodMode || 'default';
+  const usedPeriod = response?.periodHours ?? 24;
+  const periodStatusLine = (() => {
+    if (!detected) {
+      if (!autoNon24) return 'Auto off · Using 24.0h';
+      return periodOverride ? `Manual ${Number(periodHours).toFixed(1)}h` : 'Using 24.0h default';
+    }
+    const r = fmtNum(detected.correlation, 3);
+    const conf = detected.confidence || '—';
+    const det = `${Number(detected.period).toFixed(1)}h (${conf}, r=${r})`;
+    if (!autoNon24 || periodMode === 'locked') return `Detected ${det} · Auto off · Using 24.0h`;
+    if (periodOverride || periodMode === 'manual') {
+      return `Detected ${det} · Manual ${Number(periodHours).toFixed(1)}h`;
+    }
+    if (periodMode === 'auto-applied') return `Auto-applied ${Number(usedPeriod).toFixed(1)}h (${conf}, r=${r})`;
+    return `Detected ${det} · Using ${Number(usedPeriod).toFixed(1)}h default`;
+  })();
 
   const kpiClass = cdi
     ? cdi.consolidation === 'Strong' ? '' : cdi.consolidation === 'Moderate' ? '' : 'k-bad'
@@ -187,10 +214,17 @@ export default function App() {
     ? `SESSION ${sessionStamp()} · ${nDays} day${nDays > 1 ? 's' : ''} × ${cdi?.hourlyData?.length || '—'} bins · ${resolution} min resolution · seed 42`
     : `SESSION ${sessionStamp()} · local Rust engine`;
 
+  const unlockPhaseShift = () => {
+    phaseShiftLockedRef.current = false;
+    setPhaseShift(false);
+    setPhaseShiftAutoNote(false);
+  };
+
   const handleFile = (file) => {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
+      unlockPhaseShift();
       setCsvData(String(reader.result));
       setInputKind('csv');
       setToast(`Loaded ${file.name}`);
@@ -264,7 +298,7 @@ export default function App() {
       <header className="command-bar">
         <div className="brand">
           <div className="brand-mark" aria-hidden="true">
-            <img src={cdiMark} alt="" width="36" height="36" />
+            <img src={cdiMark} alt="" width="40" height="40" />
           </div>
           <div className="brand-text">
             <span className="brand-kicker">Mycelium Research Lab · Chronobiology</span>
@@ -337,14 +371,27 @@ export default function App() {
             <div style={{ marginTop: 12 }}>
               <div className="opt">
                 <label className="check">
-                  <input type="checkbox" checked={phaseShift} onChange={(e) => setPhaseShift(e.target.checked)} />
+                  <input
+                    type="checkbox"
+                    checked={phaseShift}
+                    onChange={(e) => {
+                      const on = e.target.checked;
+                      phaseShiftLockedRef.current = true;
+                      setPhaseShift(on);
+                      setPhaseShiftAutoNote(false);
+                      runAnalyze({ phaseShift: on }).catch(() => {});
+                    }}
+                  />
                   <span>Enable phase shift per day</span>
                 </label>
                 <p className="hint">Aligns data for free-running circadian rhythms (non-24h periods)</p>
+                {phaseShiftAutoNote && (
+                  <p className="hint auto-note">Auto-enabled for high-confidence non-24h period</p>
+                )}
                 {phaseShift && (
                   <div className="sub">
                     <label className="check">
-                      <input type="checkbox" checked={autoShift} onChange={(e) => setAutoShift(e.target.checked)} disabled={!customPeriod} />
+                      <input type="checkbox" checked={autoShift} onChange={(e) => setAutoShift(e.target.checked)} />
                       <span style={{ fontWeight: 400 }}>Auto-calculate from period (Δφ = τ − 24h)</span>
                     </label>
                   </div>
@@ -352,17 +399,26 @@ export default function App() {
               </div>
               <div className="opt">
                 <label className="check">
-                  <input type="checkbox" checked={customPeriod} onChange={(e) => setCustomPeriod(e.target.checked)} />
-                  <span>Custom circadian period (non-24h)</span>
+                  <input
+                    type="checkbox"
+                    checked={autoNon24}
+                    onChange={(e) => {
+                      const on = e.target.checked;
+                      setAutoNon24(on);
+                      if (!on) {
+                        setPeriodOverride(false);
+                        setPeriodHours(24);
+                      }
+                      runAnalyze({
+                        autoNon24: on,
+                        customPeriod: on && periodOverride,
+                        periodHours: on ? periodHours : 24,
+                      }).catch(() => {});
+                    }}
+                  />
+                  <span>Auto non-24h circadian period</span>
                 </label>
-                <p className="hint">Enable for behaviors with periods other than 24 hours</p>
-                {customPeriod && (
-                  <div className="sub">
-                    <label htmlFor="period-input">Period (hours)</label>
-                    <input className="field field-sm" id="period-input" type="number" min="20" max="28" step="0.1" value={periodHours} onChange={(e) => setPeriodHours(Number(e.target.value))} />
-                    <span className="hint" style={{ margin: 0 }}>Range: 20–28 h</span>
-                  </div>
-                )}
+                <p className="hint">On: ClockLab τ if r ≥ 0.70 and ≥ 3 days, else 24.0h. Off locks 24.0h.</p>
               </div>
             </div>
             <div className="period-callout">
@@ -370,11 +426,58 @@ export default function App() {
                 <span className="lbl">Detected Period</span>
                 <span className="val">{detected ? `${Number(detected.period).toFixed(1)}h` : '—'}</span>
               </div>
-              <div className="sub">
-                Confidence: {detected?.confidence || '—'}
-                {detected ? ` (r=${fmtNum(detected.correlation, 3)})` : ''}
+              <div className="sub">{periodStatusLine}</div>
+              <div className="src">ClockLab-compatible autocorrelation · 20–28 h · auto-applied only if r ≥ 0.70 and ≥ 3 days</div>
+              {autoNon24 && (
+              <div className="override">
+                {periodOverride ? (
+                  <>
+                    <label htmlFor="period-input">Manual override</label>
+                    <input
+                      className="field field-sm"
+                      id="period-input"
+                      type="number"
+                      min="20"
+                      max="28"
+                      step="0.1"
+                      value={periodHours}
+                      aria-label="Manual period hours"
+                      onChange={(e) => setPeriodHours(Number(e.target.value))}
+                      onBlur={(e) => {
+                        const n = Number(e.target.value);
+                        if (Number.isFinite(n) && n >= 20 && n <= 28) {
+                          runAnalyze({ autoNon24: true, customPeriod: true, periodHours: n }).catch(() => {});
+                        }
+                      }}
+                    />
+                    <span className="hint" style={{ margin: 0 }}>20–28 h</span>
+                    <button
+                      type="button"
+                      className="linkish"
+                      onClick={() => {
+                        setPeriodOverride(false);
+                        setPeriodHours(24);
+                        runAnalyze({ autoNon24: true, customPeriod: false, periodHours: 24 }).catch(() => {});
+                      }}
+                    >
+                      Use auto
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    className="linkish"
+                    onClick={() => {
+                      setPeriodOverride(true);
+                      const start = detected?.period && Number.isFinite(Number(detected.period)) ? Number(detected.period) : 24;
+                      setPeriodHours(start);
+                    }}
+                  >
+                    Manual override
+                  </button>
+                )}
               </div>
-              <div className="src">ClockLab-compatible autocorrelation analysis · 20–28 h search range</div>
+              )}
             </div>
           </section>
 
@@ -400,6 +503,7 @@ export default function App() {
               </button>
               <button className="btn" type="button" onClick={() => runAnalyze().then((r) => setToast(`Baseline set · CDI ${fmtNum(r?.cdi?.cdi)}`)).catch(() => {})}>Set Baseline</button>
               <button className="btn" type="button" onClick={() => {
+                unlockPhaseShift();
                 setInputKind('csv');
                 setCsvData(SAMPLE_CSV);
                 runAnalyze({ csvText: SAMPLE_CSV, inputKind: 'csv' }).then(() => setToast('Sample loaded · 3 days × 24 hourly bins')).catch(() => {});

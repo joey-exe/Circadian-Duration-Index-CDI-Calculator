@@ -4,8 +4,10 @@ use serde::{Deserialize, Serialize};
 
 use super::constants::{
     AUTOCORRELATION_HIGH_CONFIDENCE, AUTOCORRELATION_MEDIUM_CONFIDENCE, AUTOCORRELATION_SIGNIFICANCE,
-    CIRCADIAN_PERIOD_MAX_HOURS, CIRCADIAN_PERIOD_MIN_HOURS, STANDARD_PERIOD_HOURS,
+    AUTO_PERIOD_MIN_CORRELATION, AUTO_PERIOD_MIN_DAYS, CIRCADIAN_PERIOD_MAX_HOURS, CIRCADIAN_PERIOD_MIN_HOURS,
+    STANDARD_PERIOD_HOURS,
 };
+use super::value_objects::CircadianPeriod;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -88,6 +90,48 @@ pub fn detect_circadian_period(
     } else {
         None
     }
+}
+
+/// Choose the analysis period: locked 24h, manual lock, auto-applied high-confidence non-24h, or 24h default.
+pub fn select_effective_period(
+    detected: Option<&DetectedPeriod>,
+    n_days: u32,
+    auto_enabled: bool,
+    manual_override: bool,
+    manual_period: f64,
+) -> (f64, &'static str) {
+    if !auto_enabled {
+        return (STANDARD_PERIOD_HOURS, "locked");
+    }
+    if manual_override {
+        let hours = CircadianPeriod::try_new(manual_period)
+            .map(|p| p.hours())
+            .unwrap_or(STANDARD_PERIOD_HOURS);
+        return (hours, "manual");
+    }
+    if n_days >= AUTO_PERIOD_MIN_DAYS {
+        if let Some(det) = detected {
+            if det.correlation >= AUTO_PERIOD_MIN_CORRELATION {
+                return (det.period, "auto-applied");
+            }
+        }
+    }
+    (STANDARD_PERIOD_HOURS, "default")
+}
+
+/// Auto-enable per-day phase shift only for a high-confidence non-24h auto-applied period.
+pub fn should_auto_phase_shift(
+    detected: Option<&DetectedPeriod>,
+    n_days: u32,
+    auto_enabled: bool,
+    period_mode: &str,
+) -> bool {
+    if !auto_enabled || period_mode != "auto-applied" || n_days < AUTO_PERIOD_MIN_DAYS {
+        return false;
+    }
+    detected
+        .map(|det| det.correlation >= AUTO_PERIOD_MIN_CORRELATION && (det.period - STANDARD_PERIOD_HOURS).abs() > 1e-6)
+        .unwrap_or(false)
 }
 
 /// Autocorrelation peak over the circadian range, always returned (even if weak).

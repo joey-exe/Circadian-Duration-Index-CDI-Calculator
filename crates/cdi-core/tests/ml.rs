@@ -355,6 +355,28 @@ fn sample_csv_appendix_style_pipeline() {
     let cdi = response.cdi.unwrap().cdi;
     assert!((cdi - 0.708).abs() < 0.01, "sample CDI was {cdi}");
     assert_eq!(response.ml.features.schema_version, "1.0");
+    assert_eq!(response.period_mode, "default");
+    assert!((response.period_hours - 24.0).abs() < 1e-12);
+    assert!(!response.phase_shift_applied);
+    assert!(!response.phase_shift_auto);
+    let detected = response.detected_period.as_ref().expect("sample ClockLab peak");
+    assert!((detected.period - 22.0).abs() < 1e-9, "detected {}", detected.period);
+    assert!(
+        (detected.correlation - 0.496).abs() < 0.01,
+        "r={}",
+        detected.correlation
+    );
+    assert_eq!(detected.confidence, "medium");
+
+    let locked = analyze_activity(AnalyzeRequest {
+        load_sample: true,
+        seed: Some(42),
+        auto_non24_period: Some(false),
+        ..AnalyzeRequest::default()
+    })
+    .unwrap();
+    assert_eq!(locked.period_mode, "locked");
+    assert!((locked.period_hours - 24.0).abs() < 1e-12);
 }
 
 #[test]
